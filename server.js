@@ -11,6 +11,7 @@ const page = `<!doctype html>
   <style>
     body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f6f4; color: #1a1a1a; }
     main { text-align: center; }
+    h1 { color: #1a56db; }
   </style>
 </head>
 <body>
