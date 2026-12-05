@@ -1,3 +1,4 @@
+// mobile e2e check
 # base-code-e2e
 
 Minimal web app used as a fixture by the Base44 Base Code E2E tests. Please don't change it: the tests depend on its exact content.
