@@ -1,3 +1,4 @@
+// Minimal dependency-free HTTP server that serves the Base Code E2E test page and a /health check.
 const http = require('node:http');
 
 const PORT = Number(process.env.PORT) || 3000;
