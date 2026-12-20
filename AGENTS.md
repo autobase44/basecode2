@@ -1,11 +1,11 @@
 # Base44 dev environment
 
-Minimal Node.js HTTP server (`server.js`), no dependencies, no database, no external services.
+React 19 + Vite frontend (`index.html`, `src/`). No backend, no database, no external services.
 
 ## Run
-`docker compose -f docker-compose.base44.yml up -d` — serves on host port 3000.
+`docker compose -f docker-compose.base44.yml up -d` — Vite dev server on host port 3000, with hot reload.
 
 ## Notes
-- No live-reload dev server; `server.js` changes require `reload_preview` (or `docker compose restart web`) to take effect.
-- `GET /` → HTML page with heading "Base Code E2E"; `GET /health` → `{"status":"ok"}`.
+- Edits under `src/` and `index.html` hot-reload in place. Changes to `vite.config.js` or `package.json` need `docker compose restart web`.
+- `GET /` serves the React app (heading "Base Code E2E mxvym3te2654").
 - No secrets or environment variables required.

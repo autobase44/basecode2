@@ -1,9 +1,9 @@
 # base-code-e2e
 
-Minimal web app used as a fixture by the Base44 Base Code E2E tests. Please don't change it: the tests depend on its exact content.
+React frontend served by Vite.
 
-- `npm start` (or `docker build -t base-code-e2e . && docker run -p 3000:3000 base-code-e2e`)
-- `GET /` shows the page with the heading "Base Code E2E"
-- `GET /health` returns `{"status":"ok"}`
+- `npm install && npm run dev` → http://localhost:3000 (hot reload)
+- `npm run build` → production bundle in `dist/`
+- `npm run preview` → serves the built bundle on port 3000
 
-No dependencies, no environment variables, no database.
+No backend, no database, no environment variables.

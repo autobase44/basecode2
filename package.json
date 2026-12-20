@@ -2,10 +2,20 @@
   "name": "base-code-e2e",
   "version": "1.0.0",
   "private": true,
-  "description": "Minimal web app used as a fixture by Base44 Base Code E2E tests.",
-  "main": "server.js",
+  "type": "module",
+  "description": "React frontend served by Vite.",
   "scripts": {
-    "start": "node server.js"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.0",
+    "vite": "^7.1.0"
   },
   "engines": {
     "node": ">=20"
