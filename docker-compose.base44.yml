@@ -16,3 +16,35 @@ services:
       timeout: 3s
       start_period: 5s
       retries: 5
+  cassandra:
+    image: cassandra:5
+    scale: 0
+    pull_policy: never
+  dynamodb:
+    image: amazon/dynamodb-local:2.6.1
+    scale: 0
+    pull_policy: never
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.0
+    scale: 0
+    pull_policy: never
+  mongodb:
+    image: mongo:8
+    scale: 0
+    pull_policy: never
+  mysql:
+    image: mysql:8.4
+    scale: 0
+    pull_policy: never
+  postgresql:
+    image: postgres:17
+    scale: 0
+    pull_policy: never
+  redis:
+    image: redis:7-alpine
+    scale: 0
+    pull_policy: never
+  sql-server:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    scale: 0
+    pull_policy: never
