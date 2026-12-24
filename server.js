@@ -1,8 +1,9 @@
 const http = require('node:http');
+const dayjs = require('dayjs');
 
 const PORT = Number(process.env.PORT) || 3000;
 
-const page = `<!doctype html>
+const page = (renderedAt) => `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -16,6 +17,7 @@ const page = `<!doctype html>
 <body>
   <main>
     <h1 data-testid="e2e-marker">Base Code E2E</h1>
+    <p data-testid="rendered-at">Rendered at ${renderedAt}</p>
     <p>Test fixture for Base44 Base Code end-to-end tests.</p>
   </main>
 </body>
@@ -29,6 +31,6 @@ http
       return;
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(page);
+    res.end(page(dayjs().format('MMMM D, YYYY, h:mm A')));
   })
   .listen(PORT, () => console.log(`Listening on ${PORT}`)); // no host: binds :: (IPv4+IPv6) so a `localhost` healthcheck works
