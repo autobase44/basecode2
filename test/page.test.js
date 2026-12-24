@@ -8,6 +8,8 @@ test('the page offers a search box and one row per task', () => {
     { id: 2, title: 'Order new chairs', owner: 'Lee', priority: 2, done: true },
   ]);
   assert.match(html, /data-testid="search"/);
+  assert.match(html, /data-testid="clear-search"/);
+  assert.match(html, /data-testid="match-count"/);
   assert.match(html, /aria-label="Search tasks by title or owner"/);
   assert.strictEqual((html.match(/<li /g) || []).length, 2);
 });
