@@ -28,6 +28,11 @@ http
       res.end('{"status":"ok"}');
       return;
     }
+    if (req.url === '/ping') {
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('pong');
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(page);
   })
