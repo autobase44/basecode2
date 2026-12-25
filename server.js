@@ -16,7 +16,7 @@ const page = `<!doctype html>
 <body>
   <main>
     <h1 data-testid="e2e-marker">Base Code E2E</h1>
-    <p>Preview check pvwmy2b0uly</p>
+    <p>Preview check pvwmy2b0uly!</p>
   </main>
 </body>
 </html>`;
