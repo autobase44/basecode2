@@ -1,0 +1,3 @@
+A CSV export would take the records the page lists and serialize them as comma-separated rows, starting with a header row built from the field names.
+A `GET /export.csv` route in `server.js` would build that text and reply with `Content-Type: text/csv` plus `Content-Disposition: attachment; filename="export.csv"`, so the browser downloads the file instead of rendering it.
+Each cell would be quoted when it contains a comma, quote or newline (with inner quotes doubled), and values starting with `=`, `+`, `-` or `@` would be prefixed with an apostrophe to stop spreadsheets treating them as formulas.
