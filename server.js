@@ -1,4 +1,5 @@
 const http = require('node:http');
+const ms = require('ms');
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -17,6 +18,7 @@ const page = `<!doctype html>
   <main>
     <h1 data-testid="e2e-marker">Base Code E2E</h1>
     <p>Preview check pvwmy29yd7r</p>
+    <p data-testid="ms-line">${ms(60000)}</p>
   </main>
 </body>
 </html>`;
