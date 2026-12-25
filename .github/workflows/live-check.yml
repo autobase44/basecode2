@@ -1,0 +1,21 @@
+name: live-check
+on: pull_request
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          case "$GITHUB_RUN_ATTEMPT" in
+            1) sleep 300; exit 1 ;;
+            2) sleep 240; exit 1 ;;
+            *) sleep 30 ;;
+          esac
+  live-check-two:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          case "$GITHUB_RUN_ATTEMPT" in
+            1) sleep 300; exit 1 ;;
+            2) sleep 240; exit 1 ;;
+            *) sleep 30 ;;
+          esac
