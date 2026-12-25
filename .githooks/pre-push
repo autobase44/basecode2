@@ -1,0 +1,4 @@
+#!/bin/sh
+# Block a push when the task checks fail.
+# Enable with: git config core.hooksPath .githooks
+check-tasks
