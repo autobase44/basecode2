@@ -26,24 +26,38 @@ function readForm(req) {
   });
 }
 
+// Only same-site paths such as "/?q=rent" are followed after a form post.
+const safeBack = (back) => (/^\/(?!\/)/.test(back || '') ? back : '/');
+
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+  const redirect = (location) => { res.writeHead(303, { Location: location }); res.end(); };
+  const notFound = () => send(res, 404, 'text/plain', 'No such task');
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
-  if (req.method === 'POST' && pathname === '/tasks') {
-    const { title, owner, priority } = await readForm(req);
-    try {
-      store.add({ title, owner, priority: Number(priority) || 3 });
-    } catch (error) {
-      return send(res, 400, 'text/plain', error.message);
-    }
-    return back();
+  if (pathname === '/') {
+    const view = { q: searchParams.get('q') || '', owner: searchParams.get('owner') || '', deleted: store.deleted(searchParams.get('deleted')) };
+    return send(res, 200, 'text/html', renderPage(store.list(), view));
   }
-  const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
-  if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
-  return send(res, 404, 'text/plain', 'Not found');
+  if (req.method !== 'POST') return send(res, 404, 'text/plain', 'Not found');
+  const form = await readForm(req);
+  const back = safeBack(form.back);
+  const fields = { title: form.title, owner: form.owner, priority: Number(form.priority) || 3, due: form.due };
+  try {
+    if (pathname === '/tasks') {
+      store.add(fields);
+      return redirect(back);
+    }
+    const [, id, action] = pathname.match(/^\/tasks\/(\d+)\/(toggle|edit|delete|restore)$/) || [];
+    if (!action) return send(res, 404, 'text/plain', 'Not found');
+    if (action === 'toggle') return store.toggle(id) ? redirect(back) : notFound();
+    if (action === 'edit') return store.update(id, fields) ? redirect(back) : notFound();
+    if (action === 'restore') return store.restore(id) ? redirect(back) : notFound();
+    if (!store.remove(id)) return notFound();
+    return redirect(`${back}${back.includes('?') ? '&' : '?'}deleted=${id}`);
+  } catch (error) {
+    return send(res, 400, 'text/plain', error.message);
+  }
 });
 
 if (require.main === module) server.listen(PORT, () => console.log(`Listening on ${PORT}`));
