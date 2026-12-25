@@ -2,5 +2,5 @@
 # Pre-push hook: run the task checks and block the push when they fail.
 # Turn it on once per clone with:
 #   git config core.hooksPath .githooks
-check-tasks
+node --test
 exit $?
