@@ -12,6 +12,14 @@ test('the most urgent open task comes first and done tasks go last', () => {
   assert.deepStrictEqual(titles(sortTasks(store.list())), ['urgent', 'low', 'done']);
 });
 
+test('removing a task drops it from the list', () => {
+  const store = createStore([{ title: 'keep', priority: 3 }, { title: 'drop', priority: 4 }]);
+  const removed = store.remove(2);
+  assert.strictEqual(removed.title, 'drop');
+  assert.deepStrictEqual(titles(store.list()), ['keep']);
+  assert.strictEqual(store.remove(99), null);
+});
+
 test('a task needs a title', () => {
   assert.throws(() => createStore().add({ title: '  ' }), /needs a title/);
 });
