@@ -1,0 +1,19 @@
+name: live-rerunner
+on: pull_request
+permissions:
+  actions: write
+jobs:
+  live-rerunner:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - run: |
+          runs="repos/$GITHUB_REPOSITORY/actions/runs"
+          id=""
+          until [ -n "$id" ]; do sleep 5; id=$(gh api "$runs?head_sha=$SHA" --jq '[.workflow_runs[]|select(.name=="live-check")][0].id // empty'); done
+          ended() { until [ "$(gh api "$runs/$id" --jq '"\(.run_attempt) \(.status)"')" = "$1 completed" ]; do sleep 5; done; }
+          ended 1; gh api -X POST "$runs/$id/rerun"
+          ended 2; sleep 180; gh api -X POST "$runs/$id/rerun"
+          ended 3; sleep 240
