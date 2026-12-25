@@ -2,6 +2,7 @@ const http = require('node:http');
 const { createStore } = require('./lib/tasks');
 const { renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
+const { renderCubePage } = require('./lib/cube');
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -30,6 +31,7 @@ const server = http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
   const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
+  if (pathname === '/cube') return send(res, 200, 'text/html', renderCubePage());
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
     const { title, owner, priority } = await readForm(req);
