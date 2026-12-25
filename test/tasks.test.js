@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks } = require('../lib/tasks');
+const { createStore, sortTasks, summary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 
 const titles = (tasks) => tasks.map((task) => task.title);
@@ -10,6 +10,11 @@ test('the most urgent open task comes first and done tasks go last', () => {
     { title: 'low', priority: 1 }, { title: 'urgent', priority: 5 }, { title: 'done', priority: 5, done: true },
   ]);
   assert.deepStrictEqual(titles(sortTasks(store.list())), ['urgent', 'low', 'done']);
+});
+
+test('the summary counts only the done tasks', () => {
+  const store = createStore([{ title: 'a' }, { title: 'b', done: true }, { title: 'c' }]);
+  assert.deepStrictEqual(summary(store.list()), { total: 3, done: 1, open: 2 });
 });
 
 test('a task needs a title', () => {
