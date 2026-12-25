@@ -5,7 +5,7 @@ const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
 
-const store = createStore([
+const sampleTasks = () => createStore([
   { title: 'Renew the domain', owner: 'Dana', priority: 5 },
   { title: 'Reply to the supplier', owner: 'Omar', priority: 4 },
   { title: 'Update the price list', owner: 'Dana', priority: 3 },
@@ -26,26 +26,62 @@ function readForm(req) {
   });
 }
 
-const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
-  if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
-  if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
-  if (req.method === 'POST' && pathname === '/tasks') {
-    const { title, owner, priority } = await readForm(req);
-    try {
-      store.add({ title, owner, priority: Number(priority) || 3 });
-    } catch (error) {
-      return send(res, 400, 'text/plain', error.message);
+/** Back to the list, keeping the search and owner filter the form was posted from. */
+function back(req, res, extra = {}) {
+  let params = new URLSearchParams();
+  try {
+    const from = new URL(req.headers.referer || '/', 'http://localhost').searchParams;
+    ['q', 'owner'].forEach((key) => from.get(key) && params.set(key, from.get(key)));
+  } catch { params = new URLSearchParams(); }
+  Object.entries(extra).forEach(([key, value]) => params.set(key, value));
+  const query = params.toString();
+  res.writeHead(303, { Location: query ? `/?${query}` : '/' });
+  res.end();
+}
+
+function createApp(store = sampleTasks()) {
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    const { pathname } = url;
+    if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
+    if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
+    if (req.method === 'POST' && pathname === '/tasks') {
+      const { title, owner, priority, due } = await readForm(req);
+      try {
+        store.add({ title, owner, due, priority: Number(priority) || 3 });
+      } catch (error) {
+        return send(res, 400, 'text/plain', error.message);
+      }
+      return back(req, res);
     }
-    return back();
-  }
-  const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
-  if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
-  return send(res, 404, 'text/plain', 'Not found');
-});
+    const action = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/(toggle|edit|delete|restore)$/);
+    if (action) {
+      const [, id, verb] = action;
+      let task;
+      if (verb === 'edit') {
+        const { title, owner, priority, due } = await readForm(req);
+        try {
+          task = store.update(id, { title, owner, due, priority: Number(priority) || 3 });
+        } catch (error) {
+          return send(res, 400, 'text/plain', error.message);
+        }
+      } else if (verb === 'delete') task = store.remove(id);
+      else if (verb === 'restore') task = store.restore(id);
+      else task = store.toggle(id);
+      if (!task) return send(res, 404, 'text/plain', 'No such task');
+      return back(req, res, verb === 'delete' ? { deleted: task.id } : {});
+    }
+    if (pathname === '/') {
+      const filters = { q: url.searchParams.get('q') || '', owner: url.searchParams.get('owner') || '' };
+      const deleted = store.deletedTask(url.searchParams.get('deleted'));
+      return send(res, 200, 'text/html', renderPage(store.list(), { ...filters, deleted }));
+    }
+    return send(res, 404, 'text/plain', 'Not found');
+  });
+}
+
+const server = createApp();
 
 if (require.main === module) server.listen(PORT, () => console.log(`Listening on ${PORT}`));
 
-module.exports = { server };
+module.exports = { server, createApp };
