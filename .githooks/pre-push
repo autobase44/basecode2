@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs on every push. Keep the tree green before it leaves the machine.
+check-tasks
+exit $?
