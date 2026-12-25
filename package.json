@@ -1,12 +1,22 @@
 {
-  "name": "team-tasks",
+  "name": "minimal-vite-react-router",
   "version": "1.0.0",
   "private": true,
-  "description": "A small shared task list.",
-  "main": "server.js",
+  "type": "module",
+  "description": "A minimal Vite + React Router app.",
   "scripts": {
-    "start": "node server.js",
-    "test": "node --test"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.4.1",
+    "vite": "^6.3.5"
   },
   "engines": {
     "node": ">=20"
