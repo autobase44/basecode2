@@ -27,22 +27,50 @@ function readForm(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+  const redirect = (location) => { res.writeHead(303, { Location: location }); res.end(); };
+  // Go back to the page the form came from (keeping its search and filter), only ever on this site.
+  const backTo = (form) => (/^\/(\?|$)/.test(form.back || '') ? form.back : '/');
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
-    const { title, owner, priority } = await readForm(req);
+    const form = await readForm(req);
+    const { title, owner, priority, due } = form;
     try {
-      store.add({ title, owner, priority: Number(priority) || 3 });
+      store.add({ title, owner, priority: Number(priority) || 3, due });
     } catch (error) {
       return send(res, 400, 'text/plain', error.message);
     }
-    return back();
+    return redirect(backTo(form));
   }
-  const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
-  if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
+  const action = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/(toggle|edit|delete|restore)$/);
+  if (action) {
+    const [, id, verb] = action;
+    const form = await readForm(req);
+    let task;
+    try {
+      if (verb === 'toggle') task = store.toggle(id);
+      if (verb === 'edit') {
+        const { title, owner, priority, due } = form;
+        task = store.update(id, { title, owner, priority: Number(priority) || 3, due });
+      }
+      if (verb === 'delete') task = store.remove(id);
+      if (verb === 'restore') task = store.restore(id);
+    } catch (error) {
+      return send(res, 400, 'text/plain', error.message);
+    }
+    if (!task) return send(res, 404, 'text/plain', 'No such task');
+    const back = backTo(form);
+    return redirect(verb === 'delete' ? `${back}${back.includes('?') ? '&' : '?'}deleted=${task.id}` : back);
+  }
+  if (pathname === '/') {
+    const deleted = searchParams.get('deleted');
+    return send(res, 200, 'text/html', renderPage(store.list(), {
+      q: searchParams.get('q') || '',
+      owner: searchParams.get('owner') || '',
+      deleted: deleted ? store.getDeleted(deleted) : null,
+    }));
+  }
   return send(res, 404, 'text/plain', 'Not found');
 });
 
