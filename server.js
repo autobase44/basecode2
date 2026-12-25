@@ -1,5 +1,4 @@
 const http = require('node:http');
-const ms = require('ms');
 
 const PORT = Number(process.env.PORT) || 3000;
 
