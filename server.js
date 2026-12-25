@@ -15,7 +15,7 @@ const page = `<!doctype html>
 </head>
 <body>
   <main>
-    <h1 data-testid="e2e-marker" title="ours-my3bpw8l986u">Base Code E2E</h1>
+    <h1 data-testid="e2e-marker" title="ours-my3bpw8l986u">Base Code E2E my3bpw8l986u</h1>
     <p>Test fixture for Base44 Base Code end-to-end tests.</p>
   </main>
 </body>
