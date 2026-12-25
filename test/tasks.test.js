@@ -20,6 +20,8 @@ test('a task needs a title', () => {
 test('the page has a search box and every task carries searchable title and owner text', () => {
   const html = renderPage(createStore([{ title: 'Renew the Domain', owner: 'Dana', priority: 5 }]).list());
   assert.match(html, /id="task-search"/);
+  assert.match(html, /id="task-clear"/);
+  assert.match(html, /id="task-count"/);
   assert.match(html, /data-title="renew the domain"/);
   assert.match(html, /data-owner="dana"/);
 });
