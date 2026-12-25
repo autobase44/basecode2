@@ -16,6 +16,14 @@ test('a task needs a title', () => {
   assert.throws(() => createStore().add({ title: '  ' }), /needs a title/);
 });
 
+test('a task can be removed by id', () => {
+  const store = createStore([{ title: 'keep', priority: 3 }, { title: 'drop', priority: 2 }]);
+  const removed = store.remove(2);
+  assert.strictEqual(removed.title, 'drop');
+  assert.deepStrictEqual(titles(store.list()), ['keep']);
+  assert.strictEqual(store.remove(99), null);
+});
+
 test('the digest lists the open tasks of priority 4 and 5', () => {
   const store = createStore([
     { title: 'pay rent', owner: 'Dana', priority: 5 }, { title: 'water plants', priority: 2 }, { title: 'call back', priority: 4 },
