@@ -32,9 +32,9 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
-    const { title, owner, priority } = await readForm(req);
+    const { title, owner, priority, due } = await readForm(req);
     try {
-      store.add({ title, owner, priority: Number(priority) || 3 });
+      store.add({ title, owner, priority: Number(priority) || 3, due });
     } catch (error) {
       return send(res, 400, 'text/plain', error.message);
     }
