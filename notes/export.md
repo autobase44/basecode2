@@ -1,0 +1,1 @@
+A CSV export would be a `GET /export.csv` route in `server.js` that answers with `Content-Type: text/csv` and `Content-Disposition: attachment; filename="export.csv"`, writing the page's content (today just the title and description) as one header row plus one data row.
