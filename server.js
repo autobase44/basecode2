@@ -5,9 +5,12 @@ const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
 
+// Sample due dates are relative to today, so one task is always overdue.
+const daysFromNow = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+
 const store = createStore([
-  { title: 'Renew the domain', owner: 'Dana', priority: 5 },
-  { title: 'Reply to the supplier', owner: 'Omar', priority: 4 },
+  { title: 'Renew the domain', owner: 'Dana', priority: 5, due: daysFromNow(2) },
+  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, due: daysFromNow(-1) },
   { title: 'Update the price list', owner: 'Dana', priority: 3 },
   { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true },
   { title: 'Plan the summer party', owner: 'Omar', priority: 1 },
@@ -27,22 +30,45 @@ function readForm(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+  // Redirect back to the list, keeping the current search and owner filter.
+  const back = (extra = {}) => {
+    const params = new URLSearchParams();
+    ['q', 'owner'].forEach((key) => searchParams.get(key) && params.set(key, searchParams.get(key)));
+    Object.entries(extra).forEach(([key, value]) => params.set(key, value));
+    const query = params.toString();
+    res.writeHead(303, { Location: query ? `/?${query}` : '/' });
+    res.end();
+  };
+  const notFound = () => send(res, 404, 'text/plain', 'No such task');
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
-    const { title, owner, priority } = await readForm(req);
+    const { title, owner, priority, due } = await readForm(req);
     try {
-      store.add({ title, owner, priority: Number(priority) || 3 });
+      store.add({ title, owner, priority: Number(priority) || 3, due });
     } catch (error) {
       return send(res, 400, 'text/plain', error.message);
     }
     return back();
   }
-  const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
-  if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
+  const action = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/(toggle|edit|delete|restore)$/);
+  if (action) {
+    const [, id, verb] = action;
+    if (verb === 'toggle') return store.toggle(id) ? back() : notFound();
+    if (verb === 'delete') return store.remove(id) ? back({ deleted: id }) : notFound();
+    if (verb === 'restore') return store.restore(id) ? back() : notFound();
+    const { title, owner, priority, due } = await readForm(req);
+    try {
+      return store.update(id, { title, owner, priority: Number(priority) || 3, due }) ? back() : notFound();
+    } catch (error) {
+      return send(res, 400, 'text/plain', error.message);
+    }
+  }
+  if (pathname === '/') {
+    const view = { q: searchParams.get('q') || '', owner: searchParams.get('owner') || '' };
+    return send(res, 200, 'text/html', renderPage(store.list(), { ...view, deleted: store.deletedTask(searchParams.get('deleted')) }));
+  }
   return send(res, 404, 'text/plain', 'Not found');
 });
 
