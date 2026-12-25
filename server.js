@@ -6,11 +6,11 @@ const { digest } = require('./lib/digest');
 const PORT = Number(process.env.PORT) || 3000;
 
 const store = createStore([
-  { title: 'Renew the domain', owner: 'Dana', priority: 5 },
-  { title: 'Reply to the supplier', owner: 'Omar', priority: 4 },
+  { title: 'Renew the domain', owner: 'Dana', priority: 1 },
+  { title: 'Reply to the supplier', owner: 'Omar', priority: 2 },
   { title: 'Update the price list', owner: 'Dana', priority: 3 },
-  { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true },
-  { title: 'Plan the summer party', owner: 'Omar', priority: 1 },
+  { title: 'Order new chairs', owner: 'Lee', priority: 4, done: true },
+  { title: 'Plan the summer party', owner: 'Omar', priority: 5 },
 ]);
 
 const send = (res, status, type, body) => {
