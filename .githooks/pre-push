@@ -1,4 +1,4 @@
 #!/bin/sh
-# Reject the push unless the check-tasks check passes.
-check-tasks
+# Reject the push unless the test suite passes.
+node --test
 exit $?
