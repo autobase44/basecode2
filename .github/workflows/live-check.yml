@@ -1,0 +1,8 @@
+name: live-check
+on: pull_request
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          if [ "$GITHUB_RUN_ATTEMPT" = 2 ]; then sleep 240; exit 1; fi
