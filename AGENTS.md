@@ -1,7 +1,11 @@
-# Team tasks
+# Minimal Vite app
 
-A small Node.js server with no dependencies. Tasks live in memory, so a restart brings back the sample tasks.
+A Vite + React Router 7 app (`BrowserRouter`) with no dependencies beyond React.
+The dev server listens on port 3000.
 
-- Run: `docker compose -f docker-compose.base44.yml up -d` serves port 3000. Code changes need `reload_preview`.
-- Test: `npm test`. Every change keeps the tests passing.
-- `lib/tasks.js` holds the store and the sorting, `lib/page.js` the page, `lib/digest.js` the plain-text digest at `/digest`.
+- Dev server: `npm install && npm run dev` (or the shared Base44 compose config,
+  which runs `npm ci` and then Vite on port 3000). Source edits hot-reload.
+- Routes: `/` (links), `/items/:id` → `<h1>Item {id}</h1>`, `/docs` →
+  `<h2 id="install">Install</h2>`. Routes live in `src/App.jsx`, the router in
+  `src/main.jsx`.
+- No test suite is configured; verify by loading the routes.
