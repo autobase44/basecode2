@@ -1,0 +1,23 @@
+name: e2e-review
+on:
+  pull_request:
+    types: [opened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          NUMBER: ${{ github.event.number }}
+        run: |
+          LINE=$(grep -n 'data-testid="e2e-marker"' server.js | head -1 | cut -d: -f1)
+          comment() { gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/comments" -f body="$1" -f commit_id="$SHA" -f path=server.js -F line="$LINE" -f side=RIGHT; }
+          comment 'The heading needs a title attribute for screen reader users. Please add title="Main heading" to this h1.'
+          comment 'Question only, no code change needed: is the data-testid on this heading used by tests?'
