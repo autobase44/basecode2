@@ -5,11 +5,13 @@ const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
 
+const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+
 const store = createStore([
-  { title: 'Renew the domain', owner: 'Dana', priority: 5 },
-  { title: 'Reply to the supplier', owner: 'Omar', priority: 4 },
-  { title: 'Update the price list', owner: 'Dana', priority: 3 },
-  { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true },
+  { title: 'Renew the domain', owner: 'Dana', priority: 5, due: day(-2) },
+  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, due: day(3) },
+  { title: 'Update the price list', owner: 'Dana', priority: 3, due: day(1) },
+  { title: 'Order new chairs', owner: 'Lee', priority: 2, due: day(-1), done: true },
   { title: 'Plan the summer party', owner: 'Omar', priority: 1 },
 ]);
 
@@ -32,9 +34,9 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
-    const { title, owner, priority } = await readForm(req);
+    const { title, owner, priority, due } = await readForm(req);
     try {
-      store.add({ title, owner, priority: Number(priority) || 3 });
+      store.add({ title, owner, priority: Number(priority) || 3, due });
     } catch (error) {
       return send(res, 400, 'text/plain', error.message);
     }
