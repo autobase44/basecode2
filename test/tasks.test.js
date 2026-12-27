@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createStore, sortTasks } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
+const { renderWorkload } = require('../lib/workload');
 
 const titles = (tasks) => tasks.map((task) => task.title);
 
@@ -21,4 +22,14 @@ test('the digest lists the open tasks of priority 4 and 5', () => {
     { title: 'pay rent', owner: 'Dana', priority: 5 }, { title: 'water plants', priority: 2 }, { title: 'call back', priority: 4 },
   ]);
   assert.strictEqual(digest(store.list()), 'Needs attention:\n- pay rent (Dana)\n- call back');
+});
+
+test('the workload page counts the open and finished tasks of each person', () => {
+  const store = createStore([
+    { title: 'a', owner: 'Dana' }, { title: 'b', owner: 'Dana', done: true }, { title: 'c', owner: 'Dana', done: true }, { title: 'd', owner: 'Omar' },
+  ]);
+  const page = renderWorkload(store.list());
+  assert.match(page, /<th>Person<\/th><th>Open tasks<\/th><th>Finished tasks<\/th>/);
+  assert.match(page, /<td>Dana<\/td><td>1<\/td><td>2<\/td>/);
+  assert.match(page, /<td>Omar<\/td><td>1<\/td><td>0<\/td>/);
 });
