@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks } = require('../lib/tasks');
+const { createStore, sortTasks, openByOwner } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
+const { renderPage } = require('../lib/page');
 
 const titles = (tasks) => tasks.map((task) => task.title);
 
@@ -14,6 +15,23 @@ test('the most urgent open task comes first and done tasks go last', () => {
 
 test('a task needs a title', () => {
   assert.throws(() => createStore().add({ title: '  ' }), /needs a title/);
+});
+
+test('each owner is counted with only their open tasks, most open first', () => {
+  const store = createStore([
+    { title: 'a', owner: 'Dana' }, { title: 'b', owner: 'Omar' }, { title: 'c', owner: 'Dana' },
+    { title: 'd', owner: 'Dana', done: true }, { title: 'e' },
+  ]);
+  assert.deepStrictEqual(openByOwner(store.list()), [{ owner: 'Dana', open: 2 }, { owner: 'Omar', open: 1 }]);
+});
+
+test('the page shows the open count per owner under the list', () => {
+  const store = createStore([
+    { title: 'pay rent', owner: 'Dana' }, { title: 'call back', owner: 'Omar' }, { title: 'order chairs', owner: 'Dana', done: true },
+  ]);
+  const html = renderPage(store.list());
+  assert.match(html, /data-testid="open-by-owner">Open by owner: Dana 1 · Omar 1</);
+  assert.ok(html.indexOf('Open by owner:') > html.indexOf('</ul>'));
 });
 
 test('the digest lists the open tasks of priority 4 and 5', () => {
