@@ -42,7 +42,6 @@ const server = http.createServer(async (req, res) => {
   }
   const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
   if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/' && renderPage([]).includes('<h1>Our team tasks')) console.error('ERROR price list not loaded: ResourceNotFoundException: region table is missing');
   if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
   return send(res, 404, 'text/plain', 'Not found');
 });
