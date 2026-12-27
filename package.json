@@ -1,11 +1,12 @@
 {
-  "name": "base-code-e2e",
+  "name": "team-tasks",
   "version": "1.0.0",
   "private": true,
-  "description": "Minimal web app used as a fixture by Base44 Base Code E2E tests.",
+  "description": "A small shared task list.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
