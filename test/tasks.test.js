@@ -16,6 +16,13 @@ test('a task needs a title', () => {
   assert.throws(() => createStore().add({ title: '  ' }), /needs a title/);
 });
 
+test('a done task can be restored and an open one cannot', () => {
+  const store = createStore([{ title: 'order chairs', done: true }]);
+  assert.strictEqual(store.restore(1).done, false);
+  assert.strictEqual(store.restore(1), null);
+  assert.strictEqual(store.restore(99), null);
+});
+
 test('the digest lists the open tasks of priority 4 and 5', () => {
   const store = createStore([
     { title: 'pay rent', owner: 'Dana', priority: 5 }, { title: 'water plants', priority: 2 }, { title: 'call back', priority: 4 },
