@@ -1,4 +1,4 @@
 #!/bin/sh
 
-check-tasks
+node --test
 exit $?
