@@ -1,6 +1,7 @@
 const http = require('node:http');
 const { createStore } = require('./lib/tasks');
 const { renderPage } = require('./lib/page');
+const { renderArchive } = require('./lib/archive');
 const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -42,7 +43,10 @@ const server = http.createServer(async (req, res) => {
   }
   const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
   if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
+  const restored = req.method === 'POST' && pathname.match(/^\/archive\/(\d+)\/restore$/);
+  if (restored) return store.restore(restored[1]) ? back() : send(res, 404, 'text/plain', 'No such archived task');
   if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
+  if (pathname === '/archive') return send(res, 200, 'text/html', renderArchive(store.list()));
   return send(res, 404, 'text/plain', 'Not found');
 });
 
