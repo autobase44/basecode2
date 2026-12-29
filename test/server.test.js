@@ -23,9 +23,9 @@ test('the page counts the done tasks and follows a toggle', async () => {
 
 test('the page marks only open tasks past their due date as overdue', () => {
   const page = (task) => renderPage(createStore([{ title: 'x', ...task }]).list(), { day: '2026-03-10' });
-  assert.match(page({ due: '2026-03-09' }), /<time>2026-03-09<\/time>.*>Overdue</);
-  assert.doesNotMatch(page({ due: '2026-03-10' }), />Overdue</);
-  assert.doesNotMatch(page({ due: '2026-03-09', done: true }), />Overdue</);
+  assert.match(page({ due: '2026-03-09' }), /<time>2026-03-09<\/time>.*>Overdue<\/strong>/);
+  assert.doesNotMatch(page({ due: '2026-03-10' }), />Overdue<\/strong>/);
+  assert.doesNotMatch(page({ due: '2026-03-09', done: true }), />Overdue<\/strong>/);
 });
 
 test('a task can be added with a due date, edited, deleted and restored', async () => {
@@ -87,4 +87,18 @@ test('the chosen sort is remembered, works with the filters, and ignores unknown
   const unknown = await load('/?sort=constructor', 'sort=nope');
   assert.strictEqual(unknown.cookie, null);
   assert.match(unknown.html, /<option value="priority" selected>/);
+});
+
+test('the owner summary follows the search and owner filter', () => {
+  const tasks = createStore([
+    { title: 'pay rent', owner: 'Dana', due: '2026-03-01' }, { title: 'pay tax', owner: 'Dana', done: true },
+    { title: 'pay bill', owner: '<Omar>' }, { title: 'call', owner: 'Dana' }, { title: 'sweep' },
+  ]).list();
+  const owners = (view) => [...renderPage(tasks, { day: '2026-03-10', ...view })
+    .matchAll(/<th scope="row">([^<]*)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)</g)].map((match) => match.slice(1).join(' '));
+  assert.deepStrictEqual(owners(), ['&lt;Omar&gt; 1 0 0', 'Dana 2 1 1', 'No owner 1 0 0']);
+  assert.deepStrictEqual(owners({ q: 'pay' }), ['&lt;Omar&gt; 1 0 0', 'Dana 1 1 1']);
+  assert.deepStrictEqual(owners({ owner: 'Dana' }), ['Dana 2 1 1']);
+  assert.deepStrictEqual(owners({ q: 'call', owner: 'Dana' }), ['Dana 1 0 0']);
+  assert.doesNotMatch(renderPage(tasks, { q: 'zzz' }), /data-testid="owners"/);
 });
