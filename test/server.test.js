@@ -54,3 +54,18 @@ test('the page combines search and owner', async () => {
   assert.match(page, /<option value="Omar" selected>/);
   assert.match(await get('/?q=nothing-like-this'), /No tasks match/);
 });
+
+test('the chosen sort is remembered in a cookie and keeps the filter', async () => {
+  const current = async (cookie) => {
+    const html = await (await fetch(`${base}/`, { headers: { cookie } })).text();
+    return html.match(/aria-current="true">([^<]*)</)[1];
+  };
+  const chosen = await fetch(`${base}/?q=the&owner=Omar&sort=owner`, { redirect: 'manual' });
+  assert.strictEqual(chosen.headers.get('location'), '/?q=the&owner=Omar');
+  assert.match(chosen.headers.get('set-cookie'), /^sort=owner; .*Max-Age=31536000/);
+  assert.strictEqual(await current('other=1; sort=owner'), 'Owner');
+  assert.strictEqual(await current('sort=due'), 'Due date');
+  assert.strictEqual(await current(''), 'Priority');
+  assert.strictEqual(await current('sort=constructor'), 'Priority');
+  assert.strictEqual((await fetch(`${base}/?sort=nonsense`, { redirect: 'manual' })).status, 200);
+});

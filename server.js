@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore } = require('./lib/tasks');
+const { DEFAULT_SORT, createStore, isSort } = require('./lib/tasks');
 const { pageUrl, renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -24,6 +24,12 @@ function readForm(req) {
     req.on('data', (chunk) => { body += chunk; });
     req.on('end', () => resolve(Object.fromEntries(new URLSearchParams(body))));
   });
+}
+
+/** The sort this browser chose last, kept in a cookie. */
+function savedSort(req) {
+  const [, name] = (req.headers.cookie || '').match(/(?:^|;\s*)sort=([^;]*)/) || [];
+  return isSort(name) ? name : DEFAULT_SORT;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -57,8 +63,14 @@ const server = http.createServer(async (req, res) => {
     return back(name === 'delete' ? { deleted: id } : {});
   }
   if (pathname === '/') {
+    const chosen = searchParams.get('sort');
+    if (isSort(chosen)) {
+      res.setHeader('Set-Cookie', `sort=${chosen}; Path=/; Max-Age=31536000; SameSite=Lax`);
+      return back();
+    }
     return send(res, 200, 'text/html', renderPage(store.list(), {
       filter,
+      sort: savedSort(req),
       editId: Number(searchParams.get('edit')),
       deleted: store.findDeleted(searchParams.get('deleted')),
     }));
