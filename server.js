@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore } = require('./lib/tasks');
+const { createStore, isSort } = require('./lib/tasks');
 const { pageUrl, renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -13,10 +13,16 @@ const store = createStore([
   { title: 'Plan the summer party', owner: 'Omar', priority: 1 },
 ]);
 
-const send = (res, status, type, body) => {
-  res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8` });
+const send = (res, status, type, body, headers = {}) => {
+  res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, ...headers });
   res.end(body);
 };
+
+/** The order this person picked last, kept in a cookie. */
+function savedSort(req) {
+  const [, name] = /(?:^|;\s*)sort=([^;]*)/.exec(req.headers.cookie || '') || [];
+  return isSort(name) ? name : 'priority';
+}
 
 function readForm(req) {
   return new Promise((resolve) => {
@@ -57,8 +63,10 @@ const server = http.createServer(async (req, res) => {
     return back(name === 'delete' ? { ...filters, deleted: task.id } : filters);
   }
   if (pathname === '/') {
-    const view = { ...filters, edit: Number(searchParams.get('edit')), deleted: store.deleted(searchParams.get('deleted')) };
-    return send(res, 200, 'text/html', renderPage(store.list(), view));
+    const picked = isSort(searchParams.get('sort')) ? searchParams.get('sort') : null;
+    const headers = picked ? { 'Set-Cookie': `sort=${picked}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax` } : {};
+    const view = { ...filters, sort: picked || savedSort(req), edit: Number(searchParams.get('edit')), deleted: store.deleted(searchParams.get('deleted')) };
+    return send(res, 200, 'text/html', renderPage(store.list(), view), headers);
   }
   return send(res, 404, 'text/plain', 'Not found');
 });

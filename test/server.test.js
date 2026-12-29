@@ -69,3 +69,29 @@ test('search and owner work together and survive an action', async () => {
   assert.strictEqual(headers.get('location'), '/?q=the&owner=Dana');
   assert.match(await page('/?q=nothing+like+this'), /No tasks match/);
 });
+
+test('the chosen order is remembered for that person only', async () => {
+  const current = (html) => html.match(/aria-current="true">([^<]+)</)[1];
+  const open = (path, cookie = '') => fetch(base + path, { headers: { cookie } });
+  assert.strictEqual(current(await page()), 'Priority');
+
+  const picked = await open('/?q=the&sort=owner');
+  const [cookie] = picked.headers.get('set-cookie').split(';');
+  const html = await picked.text();
+  assert.strictEqual(current(html), 'Owner');
+  assert.match(html, /href="\/\?q=the&amp;sort=due"/);
+
+  const again = await (await open('/', `other=1; ${cookie}`)).text();
+  assert.strictEqual(current(again), 'Owner');
+  assert.ok(again.indexOf('Update the price list') < again.indexOf('Reply to the supplier'));
+  assert.strictEqual(current(await page()), 'Priority');
+});
+
+test('an unknown order is ignored', async () => {
+  for (const [path, cookie] of [['/?sort=constructor', ''], ['/', 'sort=nope']]) {
+    const response = await fetch(base + path, { headers: { cookie } });
+    assert.strictEqual(response.status, 200);
+    assert.strictEqual(response.headers.get('set-cookie'), null);
+    assert.match(await response.text(), /aria-current="true">Priority</);
+  }
+});
