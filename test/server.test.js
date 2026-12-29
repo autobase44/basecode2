@@ -11,7 +11,7 @@ test.after(() => { server.close(); server.closeAllConnections(); });
 
 const get = async (path) => (await fetch(base + path)).text();
 const post = (path, form = {}) => fetch(base + path, { method: 'POST', body: new URLSearchParams(form), redirect: 'manual' });
-const idOf = (html, title) => html.match(new RegExp(`/tasks/(\\d+)/toggle[^>]*><button aria-label="Toggle ${title}"`))[1];
+const idOf = (html, title) => html.match(new RegExp(`/tasks/(\\d+)/toggle[^>]*><button[^>]* aria-label="Toggle ${title}"`))[1];
 const rowOf = (html, title) => html.split('<li ').find((part) => part.includes(`<span class="title">${title}</span>`));
 
 test('the page counts the done tasks and follows a toggle', async () => {
