@@ -1,6 +1,6 @@
 const http = require('node:http');
 const { createStore } = require('./lib/tasks');
-const { renderPage } = require('./lib/page');
+const { pageUrl, renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -27,22 +27,42 @@ function readForm(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+  const filter = { q: searchParams.get('q') || '', owner: searchParams.get('owner') || '' };
+  const back = (extra) => { res.writeHead(303, { Location: pageUrl('/', filter, extra) }); res.end(); };
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
-    const { title, owner, priority } = await readForm(req);
+    const { title, owner, priority, due } = await readForm(req);
     try {
-      store.add({ title, owner, priority: Number(priority) || 3 });
+      store.add({ title, owner, priority: Number(priority) || 3, due });
     } catch (error) {
       return send(res, 400, 'text/plain', error.message);
     }
     return back();
   }
-  const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
-  if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
+  const action = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/(toggle|edit|delete|restore)$/);
+  if (action) {
+    const [, id, name] = action;
+    let task;
+    try {
+      if (name === 'toggle') task = store.toggle(id);
+      if (name === 'edit') task = store.update(id, await readForm(req));
+      if (name === 'delete') task = store.remove(id);
+      if (name === 'restore') task = store.restore(id);
+    } catch (error) {
+      return send(res, 400, 'text/plain', error.message);
+    }
+    if (!task) return send(res, 404, 'text/plain', 'No such task');
+    return back(name === 'delete' ? { deleted: id } : {});
+  }
+  if (pathname === '/') {
+    return send(res, 200, 'text/html', renderPage(store.list(), {
+      filter,
+      editId: Number(searchParams.get('edit')),
+      deleted: store.findDeleted(searchParams.get('deleted')),
+    }));
+  }
   return send(res, 404, 'text/plain', 'Not found');
 });
 
