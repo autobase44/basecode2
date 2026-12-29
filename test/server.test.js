@@ -81,3 +81,10 @@ test('the owner summary follows the search and the owner filter', async () => {
   assert.ok((await summaryOf({})).length > 2);
   assert.doesNotMatch(await get('/?q=nothing-like-this'), /<table/);
 });
+
+test('a task without an owner leaves no empty gap in its row', async () => {
+  await post('/tasks', { title: 'Nobody has this' });
+  const page = await get('/');
+  assert.doesNotMatch(rowOf(page, 'Nobody has this'), /class="owner"/);
+  assert.match(rowOf(page, 'Renew the domain'), /class="owner">Dana</);
+});
