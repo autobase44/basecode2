@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore } = require('./lib/tasks');
+const { SORT_LABELS, createStore } = require('./lib/tasks');
 const { renderPage, link } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -26,11 +26,21 @@ function readForm(req) {
   });
 }
 
+const isSort = (value) => Object.hasOwn(SORT_LABELS, value);
+
+/** The sort this browser chose last, kept in a cookie. */
+function savedSort(req) {
+  const [, value = ''] = (req.headers.cookie || '').match(/(?:^|;\s*)sort=([^;]*)/) || [];
+  return isSort(value) ? value : 'priority';
+}
+
 const server = http.createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   const filter = { q: searchParams.get('q') || '', owner: searchParams.get('owner') || '' };
+  const chosen = searchParams.get('sort') || '';
+  const sort = isSort(chosen) ? chosen : savedSort(req);
   const back = (extra) => { res.writeHead(303, { Location: link('/', filter, extra) }); res.end(); };
-  const page = (status, view) => send(res, status, 'text/html', renderPage(store.list(), { filter, ...view }));
+  const page = (status, view) => send(res, status, 'text/html', renderPage(store.list(), { filter, sort, ...view }));
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
@@ -58,6 +68,7 @@ const server = http.createServer(async (req, res) => {
     return back(action === 'delete' ? { deleted: task.id } : {});
   }
   if (pathname === '/') {
+    if (isSort(chosen)) res.setHeader('Set-Cookie', `sort=${chosen}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
     return page(200, { editId: searchParams.get('edit'), deleted: store.getDeleted(searchParams.get('deleted')) });
   }
   return send(res, 404, 'text/plain', 'Not found');

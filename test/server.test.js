@@ -56,3 +56,20 @@ test('search and owner filter work together on the page', async () => {
   assert.strictEqual(rowOf(page, 1), '');
   assert.match(await get('/?q=zzz&owner=Omar'), /No tasks match/);
 });
+
+test('the chosen sort is remembered, and an unknown one is ignored', async () => {
+  const order = (html) => [...html.matchAll(/id="task-(\d+)"/g)].map((match) => Number(match[1]));
+  const chosen = await fetch(`${base}/?sort=owner`);
+  const cookie = chosen.headers.get('set-cookie').split(';')[0];
+  assert.strictEqual(cookie, 'sort=owner');
+  const byOwner = order(await chosen.text());
+  const open = async (path, value) => (await fetch(base + path, { headers: { cookie: value } })).text();
+  const again = await open('/', `other=1; ${cookie}`);
+  assert.deepStrictEqual(order(again), byOwner);
+  assert.match(again, /<option value="owner" selected>Owner/);
+  assert.notDeepStrictEqual(order(await get('/')), byOwner);
+  for (const bad of ['nope', 'constructor']) {
+    assert.strictEqual((await fetch(`${base}/?sort=${bad}`)).headers.get('set-cookie'), null);
+    assert.match(await open('/', `sort=${bad}`), /<option value="priority" selected>Priority/);
+  }
+});
