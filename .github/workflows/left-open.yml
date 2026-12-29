@@ -1,0 +1,31 @@
+name: Left open
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  NUMBER: ${{ github.event.number }}
+jobs:
+  slow:
+    strategy:
+      matrix:
+        part: [lint, unit, smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Take a few minutes
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in lint) sleep 60 ;; unit) sleep 180 ;; *) sleep 300 ;; esac
+  review:
+    if: github.event.action == 'opened' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Leave one comment that only the owner can settle
+        run: |
+          sleep 90
+          head=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .head.sha)
+          gh api "repos/$REPO/pulls/$NUMBER/comments" -f commit_id="$head" -f path=lib/page.js -f subject_type=file \
+            -f body="For the owner of this page, not for the author: the office moves in spring. Do you want the old or the new opening hours here? Please don't change the code or close this thread until the owner has answered."
