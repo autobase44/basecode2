@@ -1,0 +1,17 @@
+name: Windows
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Export script on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Export the tasks with a Windows path
+        run: |
+          node scripts/export.js C:\temp\out\tasks.csv
+          if (-not (Test-Path C:\temp\out\tasks.csv)) { throw "tasks.csv was not written" }
