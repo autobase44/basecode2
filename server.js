@@ -1,6 +1,6 @@
 const http = require('node:http');
 const { createStore } = require('./lib/tasks');
-const { renderPage } = require('./lib/page');
+const { queryString, renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -27,22 +27,40 @@ function readForm(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
-  const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
+  const filter = { q: searchParams.get('q') || '', owner: searchParams.get('owner') || '' };
+  const redirect = (location) => { res.writeHead(303, { Location: location }); res.end(); };
+  const back = (extra) => redirect(`/${queryString(filter, extra)}`);
+  const page = (status, view) => send(res, status, 'text/html', renderPage(store.list(), { ...filter, ...view }));
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
-    const { title, owner, priority } = await readForm(req);
+    const { title, owner, priority, due } = await readForm(req);
+    const input = { title, owner, priority: Number(priority) || 3, due };
     try {
-      store.add({ title, owner, priority: Number(priority) || 3 });
+      store.add(input);
     } catch (error) {
-      return send(res, 400, 'text/plain', error.message);
+      return page(400, { error: error.message, draft: input });
     }
-    return back();
+    // Back to the full list, so a filter never hides the task that was just added.
+    return redirect('/');
   }
-  const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
-  if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
+  const action = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/(toggle|edit|delete|restore)$/);
+  if (action) {
+    const [, id, name] = action;
+    const missing = () => send(res, 404, 'text/plain', 'No such task');
+    if (name === 'toggle') return store.toggle(id) ? back() : missing();
+    if (name === 'delete') return store.remove(id) ? back({ deleted: id }) : missing();
+    if (name === 'restore') return store.restore(id) ? back() : missing();
+    const { title, owner, priority, due } = await readForm(req);
+    const input = { title, owner, priority, due };
+    try {
+      return store.update(id, input) ? back() : missing();
+    } catch (error) {
+      return page(400, { error: error.message, editId: id, draft: input });
+    }
+  }
+  if (pathname === '/') return page(200, { editId: searchParams.get('edit'), deleted: store.getDeleted(searchParams.get('deleted')) });
   return send(res, 404, 'text/plain', 'Not found');
 });
 
