@@ -116,3 +116,22 @@ test('an unknown order is ignored', async () => {
     assert.match(await response.text(), /<option value="priority" selected>/);
   }
 });
+
+test('the owner summary follows the filters and changes with the tasks', async () => {
+  const lines = async (path) => [...(await get(path)).matchAll(/<th scope="row">(.*?)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)</g)]
+    .map((match) => match.slice(1).join(' '));
+  const id = await addTask({ title: 'Count late', owner: 'A & B', due: '2020-01-01' });
+  await addTask({ title: 'Count two', owner: 'A & B' });
+  await addTask({ title: 'Count three', owner: 'Cy' });
+  await addTask({ title: 'Count four' });
+  assert.deepStrictEqual(await lines('/?q=count'), ['A &amp; B 2 0 1', 'Cy 1 0 0', 'No owner 1 0 0']);
+  assert.deepStrictEqual(await lines('/?owner=A+%26+B'), ['A &amp; B 2 0 1']);
+  assert.deepStrictEqual(await lines('/?q=two&owner=A+%26+B'), ['A &amp; B 1 0 0']);
+  await post(`/tasks/${id}/toggle`);
+  assert.deepStrictEqual(await lines('/?owner=A+%26+B'), ['A &amp; B 1 1 0']);
+  await post(`/tasks/${id}/edit`, { owner: 'Cy' });
+  assert.deepStrictEqual(await lines('/?q=count'), ['A &amp; B 1 0 0', 'Cy 1 1 0', 'No owner 1 0 0']);
+  await post(`/tasks/${id}/delete`);
+  assert.deepStrictEqual(await lines('/?owner=Cy'), ['Cy 1 0 0']);
+  assert.doesNotMatch(await get('/?q=nothing+like+this'), /<table/);
+});
