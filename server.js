@@ -12,7 +12,7 @@ const inDays = (days) => new Date(Date.now() + days * 86400000).toISOString().sl
 
 const store = createStore([
   { title: 'Renew the domain', owner: 'Dana', priority: 5, due: inDays(7) },
-  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, due: inDays(2) },
+  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, due: inDays(-1) },
   { title: 'Update the price list', owner: 'Dana', priority: 3 },
   { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true },
   { title: 'Plan the summer party', owner: 'Omar', priority: 1, due: inDays(30) },

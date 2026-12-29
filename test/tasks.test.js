@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks, summary } = require('../lib/tasks');
+const { createStore, ownerSummary, sortTasks, summary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
+const { renderPage } = require('../lib/page');
 
 const titles = (tasks) => tasks.map((task) => task.title);
 
@@ -52,4 +53,38 @@ test('a due date is optional but must be a real day', () => {
     assert.throws(() => store.add({ title: 'c', due }), /real date/);
   }
   assert.strictEqual(store.list().length, 2);
+});
+
+test('only open tasks due before today are overdue', () => {
+  const store = createStore([
+    { title: 'yesterday', owner: 'Dana', due: '2027-01-09' },
+    { title: 'today', owner: 'Dana', due: '2027-01-10' },
+    { title: 'tomorrow', owner: 'Dana', due: '2027-01-11' },
+    { title: 'undated', owner: 'Dana' },
+    { title: 'late but done', owner: 'Dana', due: '2027-01-01', done: true },
+  ]);
+  assert.deepStrictEqual(ownerSummary(store.list(), '2027-01-10'), [{ owner: 'Dana', open: 4, done: 1, overdue: 1 }]);
+});
+
+test('owners are A to Z, ignoring case, with unowned tasks last', () => {
+  const store = createStore([
+    { title: 'a' }, { title: 'b', owner: 'Zoe' }, { title: 'c', owner: 'dana' }, { title: 'd', owner: 'Dana', done: true }, { title: 'e', owner: 'Lee' },
+  ]);
+  assert.deepStrictEqual(ownerSummary(store.list(), '2027-01-10'), [
+    { owner: 'dana', open: 1, done: 1, overdue: 0 },
+    { owner: 'Lee', open: 1, done: 0, overdue: 0 },
+    { owner: 'Zoe', open: 1, done: 0, overdue: 0 },
+    { owner: '', open: 1, done: 0, overdue: 0 },
+  ]);
+});
+
+test('the owner table covers only the tasks the page is given', () => {
+  const rows = (tasks) => [...renderPage(tasks, 'priority', '2027-01-10').matchAll(/<tr><th scope="row">(.*?)<\/tr>/g)]
+    .map((match) => match[1].replace(/<[^>]+>/g, ' ').trim().split(/\s{2,}/).join(' '));
+  const tasks = createStore([
+    { title: 'a', owner: '<Dana>', due: '2027-01-01' }, { title: 'b', owner: '<Dana>', done: true }, { title: 'c' },
+  ]).list();
+  assert.deepStrictEqual(rows(tasks), ['&lt;Dana&gt; 1 1 1', 'No owner 1 0 0']);
+  assert.deepStrictEqual(rows(tasks.filter((task) => task.done)), ['&lt;Dana&gt; 0 1 0']);
+  assert.ok(!renderPage([]).includes('<table'));
 });
