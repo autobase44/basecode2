@@ -71,7 +71,7 @@ test('a done task past its date is not marked, and text is escaped', () => {
   const tasks = createStore([{ title: '<b>x</b>', owner: '"><i>', due: '2020-01-01', done: true }]).list();
   const html = renderPage(tasks, { q: '<b>', owner: '"><i>' });
   assert.match(html, /Due 1 Jan 2020/);
-  assert.doesNotMatch(html, />Overdue</);
+  assert.doesNotMatch(html, /class="badge"|class="overdue"/);
   assert.doesNotMatch(html, /<b>|<i>/);
 });
 
@@ -99,4 +99,21 @@ test('the chosen sort order is remembered and works with the filter', async () =
     assert.deepStrictEqual(order(res.html), byPriority);
     assert.deepStrictEqual(order((await visit(`/?sort=${bad}`, 'sort=due')).html), byDue);
   }
+});
+
+test('the owner summary is above the list and follows the search and owner filter', async () => {
+  const rows = (html) => [...html.matchAll(/<th scope="row">([^<]*)<\/th>\s*<td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)</g)].map((match) => match.slice(1).join(' '));
+  const all = await get('/');
+  assert.deepStrictEqual(rows(all), ['Dana 2 0 1', 'Lee 0 1 0', 'Omar 2 0 0']);
+  assert.ok(all.indexOf('class="owners"') < all.indexOf('<ul>'));
+  assert.deepStrictEqual(rows(await get('/?owner=Dana')), ['Dana 2 0 1']);
+  assert.deepStrictEqual(rows(await get('/?q=the')), ['Dana 2 0 1', 'Omar 2 0 0']);
+  assert.deepStrictEqual(rows(await get('/?q=domain&owner=Dana')), ['Dana 1 0 0']);
+  assert.doesNotMatch(await get('/?q=nothing'), /<table/);
+});
+
+test('the owner summary escapes names and labels tasks without an owner', () => {
+  const html = renderPage(createStore([{ title: 'a', owner: '<i>x' }, { title: 'b' }]).list());
+  assert.match(html, /<th scope="row">&lt;i&gt;x<[\s\S]*<th scope="row">No owner</);
+  assert.doesNotMatch(html, /<i>/);
 });
