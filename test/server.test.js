@@ -76,3 +76,43 @@ test('changing a task that does not exist is a 404', async () => {
     assert.strictEqual((await post(`/tasks/9999/${action}`, { title: 'x' })).status, 404);
   }
 });
+
+test('the chosen order is remembered, also with a filter and after a change', async () => {
+  await addTask({ title: 'Sort later', due: '2030-02-01', priority: '5' });
+  const id = await addTask({ title: 'Sort sooner', due: '2030-01-01', priority: '1' });
+  const load = async (path, cookie = '') => {
+    const response = await fetch(base + path, { headers: { cookie } });
+    const html = await response.text();
+    return {
+      cookie: response.headers.get('set-cookie'),
+      titles: [...html.matchAll(/class="title">(Sort [^<]*)</g)].map((match) => match[1]),
+      selected: html.match(/<option value="(priority|due|owner)" selected>/)[1],
+    };
+  };
+  const byPriority = ['Sort later', 'Sort sooner'];
+  const byDue = ['Sort sooner', 'Sort later'];
+
+  const first = await load('/');
+  assert.deepStrictEqual(first, { cookie: null, titles: byPriority, selected: 'priority' });
+
+  const chosen = await load('/?sort=due');
+  assert.deepStrictEqual(chosen.titles, byDue);
+  const cookie = `other=1; ${chosen.cookie.split(';')[0]}`;
+  assert.match(chosen.cookie, /Max-Age=31536000/);
+  assert.deepStrictEqual(await load('/', cookie), { cookie: null, titles: byDue, selected: 'due' });
+  assert.deepStrictEqual((await load('/?q=sort', cookie)).titles, byDue);
+
+  const saved = await fetch(`${base}/tasks/${id}/edit?q=sort`, {
+    method: 'POST', body: new URLSearchParams({ priority: '2' }), headers: { cookie }, redirect: 'manual',
+  });
+  assert.deepStrictEqual((await load(saved.headers.get('location'), cookie)).titles, byDue);
+});
+
+test('an unknown order is ignored', async () => {
+  for (const [path, cookie] of [['/?sort=nope', ''], ['/?sort=constructor', ''], ['/', 'sort=toString']]) {
+    const response = await fetch(base + path, { headers: { cookie } });
+    assert.strictEqual(response.status, 200);
+    assert.strictEqual(response.headers.get('set-cookie'), null);
+    assert.match(await response.text(), /<option value="priority" selected>/);
+  }
+});
