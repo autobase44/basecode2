@@ -93,3 +93,18 @@ test('the chosen sort is remembered for the browser, and works with the filter',
   assert.match(await later('/?sort=priority'), /<option value="priority" selected>/);
   for (const bad of ['sort=nonsense', 'sort=constructor']) assert.match(await later('/', bad), /<option value="priority" selected>/);
 });
+
+test('the owner summary follows the search and the owner filter', () => {
+  const task = { priority: 3, due: '', done: false };
+  const tasks = [
+    { ...task, id: 1, title: 'Pay rent', owner: 'Dana', due: '2025-06-01' }, { ...task, id: 2, title: 'Call', owner: 'Dana', done: true },
+    { ...task, id: 3, title: 'Pay tax', owner: 'Omar' }, { ...task, id: 4, title: 'Tidy up', owner: '' },
+  ];
+  const counts = (view) => [...renderPage(tasks, { day: '2025-06-10', ...view }).matchAll(/<th scope="row">(.*?)<\/tr>/g)]
+    .map((match) => match[1].replace(/<[^>]*>/g, ' ').split(/ +/).join(' ').trim());
+  assert.deepStrictEqual(counts({}), ['Dana 1 1 1', 'Omar 1 0 0', 'No owner 1 0 0']);
+  assert.deepStrictEqual(counts({ q: 'pay' }), ['Dana 1 0 1', 'Omar 1 0 0']);
+  assert.deepStrictEqual(counts({ owner: 'Dana' }), ['Dana 1 1 1']);
+  assert.deepStrictEqual(counts({ q: 'pay', owner: 'Omar' }), ['Omar 1 0 0']);
+  assert.doesNotMatch(renderPage(tasks, { q: 'nothing' }), /<table/);
+});
