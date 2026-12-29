@@ -89,3 +89,14 @@ test('the digest lists overdue tasks of any priority once, oldest first', () => 
   );
   assert.strictEqual(digest([]), 'Nothing urgent today.');
 });
+
+test('tasks sort by due date or owner, with empty ones after and done tasks last', () => {
+  const tasks = createStore([
+    { title: 'none', priority: 5 }, { title: 'may', owner: 'omar', due: '2026-05-01', priority: 1 },
+    { title: 'done', owner: 'Abe', due: '2026-01-01', done: true }, { title: 'april', owner: 'Omar', due: '2026-04-01', priority: 2 },
+    { title: 'may high', owner: 'Dana', due: '2026-05-01', priority: 4 },
+  ]).list();
+  assert.deepStrictEqual(titles(sortTasks(tasks, 'due')), ['april', 'may high', 'may', 'none', 'done']);
+  assert.deepStrictEqual(titles(sortTasks(tasks, 'owner')), ['may high', 'april', 'may', 'none', 'done']);
+  assert.deepStrictEqual(titles(sortTasks(tasks, 'priority')), ['none', 'may high', 'april', 'may', 'done']);
+});

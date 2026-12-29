@@ -68,3 +68,23 @@ test('typed text is escaped and unknown tasks are a 404', async () => {
   const statuses = await Promise.all(['toggle', 'edit', 'delete', 'restore'].map(async (name) => (await post(`/tasks/999/${name}`, { title: 'x' })).status));
   assert.deepStrictEqual(statuses, [404, 404, 404, 404]);
 });
+
+test('the chosen sort is remembered, works with the filters, and ignores unknown values', async () => {
+  const load = async (path, cookie = '') => {
+    const res = await fetch(base + path, { headers: { cookie } });
+    const html = await res.text();
+    return { cookie: res.headers.get('set-cookie'), owners: [...html.matchAll(/class="owner">([^<]*)</g)].map((match) => match[1]), html };
+  };
+  const chosen = await load('/?sort=owner');
+  assert.deepStrictEqual(chosen.owners, ['Dana', 'Dana', 'Omar', 'Omar', 'Lee']);
+  assert.match(chosen.cookie, /^sort=owner; .*Max-Age=\d+/);
+
+  const later = await load('/', 'other=1; sort=owner');
+  assert.deepStrictEqual(later.owners, chosen.owners);
+  assert.match(later.html, /<option value="owner" selected>Owner</);
+  assert.deepStrictEqual((await load('/?q=the', 'sort=owner')).owners, ['Dana', 'Dana', 'Omar', 'Omar']);
+
+  const unknown = await load('/?sort=constructor', 'sort=nope');
+  assert.strictEqual(unknown.cookie, null);
+  assert.match(unknown.html, /<option value="priority" selected>/);
+});
