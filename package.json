@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "audit": "node --max-old-space-size=64 scripts/audit.js"
+    "audit": "node --max-old-space-size=64 scripts/audit.js",
+    "digest:mail": "node scripts/digest-mail.js"
   },
   "engines": {
     "node": ">=20"
