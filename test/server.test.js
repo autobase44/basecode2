@@ -95,3 +95,27 @@ test('actions on a missing task return 404', async () => {
     assert.strictEqual((await post(`/tasks/999/${action}`, { title: 'x' })).status, 404);
   }
 });
+
+const getAs = (cookie, path = '/') => fetch(base + path, { headers: { cookie } });
+const before = (html, first, second) => html.indexOf(`>${first}</span>`) < html.indexOf(`>${second}</span>`);
+
+test('the chosen sort is remembered, also with a filter', async () => {
+  await addTask({ title: 'Sort Zed', owner: 'Zed', priority: '5' });
+  await addTask({ title: 'Sort Abe', owner: 'Abe', priority: '1' });
+  assert.ok(before(await get(), 'Sort Zed', 'Sort Abe'));
+  const chosen = await fetch(`${base}/?sort=owner`);
+  assert.ok(before(await chosen.text(), 'Sort Abe', 'Sort Zed'));
+  const cookie = chosen.headers.get('set-cookie').split(';')[0];
+  for (const path of ['/', '/?q=sort']) {
+    const html = await (await getAs(cookie, path)).text();
+    assert.ok(before(html, 'Sort Abe', 'Sort Zed'));
+    assert.match(html, /<option value="owner" selected>/);
+  }
+});
+
+test('an unknown sort falls back to priority and is not remembered', async () => {
+  const response = await fetch(`${base}/?sort=toString`);
+  assert.strictEqual(response.headers.get('set-cookie'), null);
+  assert.match(await response.text(), /<option value="priority" selected>/);
+  assert.match(await (await getAs('sort=constructor')).text(), /<option value="priority" selected>/);
+});

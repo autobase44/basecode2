@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore, filterTasks } = require('./lib/tasks');
+const { SORT_LABELS, createStore, filterTasks } = require('./lib/tasks');
 const { renderPage, viewUrl } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -26,12 +26,22 @@ function readForm(req) {
   });
 }
 
+const isSort = (value) => Object.hasOwn(SORT_LABELS, value);
+
+/** The sort order this browser chose last, from its cookie. */
+function savedSort(req) {
+  const [, value = ''] = (req.headers.cookie || '').match(/(?:^|;\s*)sort=([^;]*)/) || [];
+  return isSort(value) ? value : 'priority';
+}
+
 const server = http.createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   // The search and owner filter travel in the URL, so every action returns to the same view.
   const view = { q: searchParams.get('q') || '', owner: searchParams.get('owner') || '' };
+  const picked = searchParams.get('sort') || '';
+  const sort = isSort(picked) ? picked : savedSort(req);
   const redirect = (location) => { res.writeHead(303, { Location: location }); res.end(); };
-  const page = (status, extra) => send(res, status, 'text/html', renderPage(store.list(), { view, ...extra }));
+  const page = (status, extra) => send(res, status, 'text/html', renderPage(store.list(), { view, sort, ...extra }));
   const missing = () => send(res, 404, 'text/plain', 'No such task');
 
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
@@ -62,6 +72,7 @@ const server = http.createServer(async (req, res) => {
     return changed ? redirect(viewUrl('/', view)) : missing();
   }
   if (pathname === '/') {
+    if (isSort(picked)) res.setHeader('Set-Cookie', `sort=${picked}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
     return page(200, {
       editing: store.find(searchParams.get('edit')),
       deleted: store.findDeleted(searchParams.get('deleted')),

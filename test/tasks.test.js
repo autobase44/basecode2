@@ -96,3 +96,21 @@ test('the digest includes open overdue tasks of any priority, once each', () => 
   assert.strictEqual(digest(store.list(), '2026-03-10'),
     'Needs attention:\n- both (Dana), overdue since 2026-03-01\n- late, overdue since 2026-03-09');
 });
+
+test('sorting by due date or owner puts empty values after the rest and done tasks last', () => {
+  const store = createStore([
+    { title: 'no details', priority: 5 },
+    { title: 'later', owner: 'omar', priority: 5, due: '2026-04-01' },
+    { title: 'soon, low', owner: 'Lee', priority: 1, due: '2026-03-01' },
+    { title: 'soon, high', owner: 'Dana', priority: 4, due: '2026-03-01' },
+    { title: 'done', owner: 'Abe', priority: 5, due: '2026-01-01', done: true },
+  ]);
+  assert.deepStrictEqual(titles(sortTasks(store.list(), 'due')), ['soon, high', 'soon, low', 'later', 'no details', 'done']);
+  assert.deepStrictEqual(titles(sortTasks(store.list(), 'owner')), ['soon, high', 'soon, low', 'later', 'no details', 'done']);
+  assert.deepStrictEqual(titles(sortTasks(store.list(), 'priority')), titles(sortTasks(store.list())));
+});
+
+test('tasks of the same owner stay in priority order', () => {
+  const store = createStore([{ title: 'low', owner: 'Dana', priority: 1 }, { title: 'Lee', owner: 'Lee', priority: 5 }, { title: 'high', owner: 'Dana', priority: 4 }]);
+  assert.deepStrictEqual(titles(sortTasks(store.list(), 'owner')), ['high', 'low', 'Lee']);
+});
