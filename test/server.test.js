@@ -82,3 +82,19 @@ test('typed text is escaped everywhere it is shown', async () => {
   pages.push(await get(removed.headers.get('location')));
   pages.forEach((html) => assert.doesNotMatch(html, /<script>/));
 });
+
+test('the chosen order is remembered and keeps the filter and the undo notice', async () => {
+  await addTask({ title: 'Sort zed', owner: 'Zed', priority: '5' });
+  await addTask({ title: 'Sort amy', owner: 'Amy', priority: '1' });
+  const order = async (cookie) => {
+    const html = await (await fetch(`${base}/?q=sort`, { headers: { cookie } })).text();
+    return [html.indexOf('>Sort amy<') < html.indexOf('>Sort zed<') ? 'amy first' : 'zed first', html.match(/aria-current="true">([^<]*)/)[1]];
+  };
+  const chosen = await fetch(`${base}/?q=sort&sort=owner&deleted=7`, { redirect: 'manual' });
+  assert.strictEqual(chosen.headers.get('location'), '/?q=sort&deleted=7');
+  const cookie = chosen.headers.get('set-cookie');
+  assert.match(cookie, /Max-Age=31536000/);
+  assert.deepStrictEqual(await order(`other=1; ${cookie.split(';')[0]}`), ['amy first', 'Owner']);
+  assert.deepStrictEqual(await order(''), ['zed first', 'Priority']);
+  assert.deepStrictEqual(await order('sort=constructor'), ['zed first', 'Priority']);
+});

@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore, filterTasks } = require('./lib/tasks');
+const { DEFAULT_SORT, createStore, filterTasks, isSort } = require('./lib/tasks');
 const { renderPage, withFilter } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -26,11 +26,17 @@ function readForm(req) {
   });
 }
 
+/** The order this browser chose last, kept in a cookie. */
+function savedSort(req) {
+  const [, name] = (req.headers.cookie || '').match(/(?:^|;\s*)sort=([^;]*)/) || [];
+  return isSort(name) ? name : DEFAULT_SORT;
+}
+
 const server = http.createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   const filter = { q: searchParams.get('q') || '', owner: searchParams.get('owner') || '' };
   const back = (view = filter, extra = {}) => { res.writeHead(303, { Location: withFilter('/', view, extra) }); res.end(); };
-  const page = (status, view) => send(res, status, 'text/html', renderPage(store.list(), { ...filter, ...view }));
+  const page = (status, view) => send(res, status, 'text/html', renderPage(store.list(), { ...filter, sort: savedSort(req), ...view }));
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
@@ -57,6 +63,12 @@ const server = http.createServer(async (req, res) => {
     const task = { toggle: store.toggle, delete: store.remove, restore: store.restore }[action](id);
     if (!task) return send(res, 404, 'text/plain', 'No such task');
     return back(filter, action === 'delete' ? { deleted: task.id } : {});
+  }
+  const sort = searchParams.get('sort');
+  if (pathname === '/' && isSort(sort)) {
+    // Remember the choice, then drop it from the address so an old link or tab can't override a newer one.
+    res.setHeader('Set-Cookie', `sort=${sort}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
+    return back(filter, { deleted: searchParams.get('deleted') });
   }
   if (pathname === '/') return page(200, { edit: searchParams.get('edit'), deleted: store.deleted(searchParams.get('deleted')) });
   return send(res, 404, 'text/plain', 'Not found');
