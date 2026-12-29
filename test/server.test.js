@@ -93,3 +93,18 @@ test('an unknown sort falls back to priority and is not saved', async () => {
   assert.strictEqual(response.headers.get('set-cookie'), null);
   assert.match(await response.text(), /<option value="priority" selected>/);
 });
+
+test('the owner summary follows the search and the owner filter', async () => {
+  const id = await addTask({ title: 'Count late', owner: 'Ann <3', due: '2020-01-01' });
+  await addTask({ title: 'Count open', owner: 'Ann <3' });
+  await addTask({ title: 'Count free' });
+  const counts = async (path) => [...(await get(path)).matchAll(/<th scope="row">(.*?)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)</g)]
+    .map((match) => match.slice(1).join(' '));
+  const ann = encodeURIComponent('Ann <3');
+  assert.deepStrictEqual(await counts('/?q=count'), ['Ann &lt;3 2 0 1', 'No owner 1 0 0']);
+  assert.deepStrictEqual(await counts(`/?owner=${ann}`), ['Ann &lt;3 2 0 1']);
+  assert.deepStrictEqual(await counts(`/?q=open&owner=${ann}`), ['Ann &lt;3 1 0 0']);
+  await post(`/tasks/${id}/toggle`);
+  assert.deepStrictEqual(await counts(`/?owner=${ann}`), ['Ann &lt;3 1 1 0']);
+  assert.doesNotMatch(await get('/?q=nothing-like-this'), /<table/);
+});
