@@ -69,3 +69,15 @@ test('the chosen sort is remembered in a cookie and keeps the filter', async () 
   assert.strictEqual(await current('sort=constructor'), 'Priority');
   assert.strictEqual((await fetch(`${base}/?sort=nonsense`, { redirect: 'manual' })).status, 200);
 });
+
+test('the owner summary follows the search and the owner filter', async () => {
+  await post('/tasks', { title: 'Zebra late', owner: 'Zoe <3', due: '2020-01-02' });
+  await post('/tasks', { title: 'Zebra later', owner: 'Zoe <3' });
+  await post('/tasks', { title: 'Zebra free' });
+  const summaryOf = async (query) => [...(await get(`/?${new URLSearchParams(query)}`)).matchAll(/<tr><th scope="row">(.*?)<\/tr>/g)]
+    .map(([, cells]) => cells.replace(/<[^>]*>/g, ' ').trim().split(/\s{2,}/).join('|'));
+  assert.deepStrictEqual(await summaryOf({ q: 'zebra' }), ['Zoe &lt;3|2|0|1', 'No owner|1|0|0']);
+  assert.deepStrictEqual(await summaryOf({ q: 'later', owner: 'Zoe <3' }), ['Zoe &lt;3|1|0|0']);
+  assert.ok((await summaryOf({})).length > 2);
+  assert.doesNotMatch(await get('/?q=nothing-like-this'), /<table/);
+});
