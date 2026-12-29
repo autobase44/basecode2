@@ -95,3 +95,16 @@ test('an unknown order is ignored', async () => {
     assert.match(await response.text(), /aria-current="true">Priority</);
   }
 });
+
+test('the owner summary follows the search and the owner filter', async () => {
+  await post('/tasks', { title: 'Zebra late', owner: '<Zoe>', due: '2020-01-02' });
+  await post('/tasks', { title: 'Zebra later', owner: '<Zoe>' });
+  await post('/tasks', { title: 'Zebra alone' });
+  const owners = async (path) => [...(await page(path)).matchAll(/<th scope="row">(.*?)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)</g)]
+    .map((match) => match.slice(1).join(' '));
+  assert.deepStrictEqual(await owners('/?q=zebra'), ['&lt;Zoe&gt; 2 0 1', 'No owner 1 0 0']);
+  assert.deepStrictEqual(await owners('/?q=late&owner=%3CZoe%3E'), ['&lt;Zoe&gt; 2 0 1']);
+  await post(`/tasks/${idOf(await page(), 'Zebra late')}/toggle`);
+  assert.deepStrictEqual(await owners('/?q=zebra&owner=%3CZoe%3E'), ['&lt;Zoe&gt; 1 1 0']);
+  assert.doesNotMatch(await page('/?q=nothing+like+this'), /<table/);
+});

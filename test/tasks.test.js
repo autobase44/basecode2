@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, filterTasks, isOverdue, sortTasks, summary, today } = require('../lib/tasks');
+const { createStore, filterTasks, isOverdue, ownerSummary, sortTasks, summary, today } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 
 const titles = (tasks) => tasks.map((task) => task.title);
@@ -105,4 +105,20 @@ test('tasks sort by due date or owner, with missing values after the rest and do
   assert.deepStrictEqual(titles(sortTasks(tasks, 'due')), ['sooner', 'same day, urgent', 'later', 'no date', 'done']);
   assert.deepStrictEqual(titles(sortTasks(tasks, 'owner')), ['same day, urgent', 'later', 'no date', 'sooner', 'done']);
   assert.deepStrictEqual(titles(sortTasks(tasks, 'priority')), titles(sortTasks(tasks)));
+});
+
+test('the owner summary counts open, done and overdue tasks, with no owner last', () => {
+  const tasks = createStore([
+    { title: 'a', due: '2026-05-01' },
+    { title: 'b', owner: 'Omar', due: '2026-05-10' },
+    { title: 'c', owner: 'Dana', due: '2026-05-09' },
+    { title: 'd', owner: 'Dana', due: '2026-05-01', done: true },
+    { title: 'e', owner: 'Dana' },
+  ]).list();
+  assert.deepStrictEqual(ownerSummary(tasks, '2026-05-10'), [
+    { owner: 'Dana', open: 2, done: 1, overdue: 1 },
+    { owner: 'Omar', open: 1, done: 0, overdue: 0 },
+    { owner: '', open: 1, done: 0, overdue: 1 },
+  ]);
+  assert.deepStrictEqual(ownerSummary([]), []);
 });
