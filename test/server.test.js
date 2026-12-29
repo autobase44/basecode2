@@ -98,3 +98,18 @@ test('the chosen order is remembered and keeps the filter and the undo notice', 
   assert.deepStrictEqual(await order(''), ['zed first', 'Priority']);
   assert.deepStrictEqual(await order('sort=constructor'), ['zed first', 'Priority']);
 });
+
+test('the owner summary follows the filters', async () => {
+  const id = await addTask({ title: 'Count late', owner: 'Pia', due: '2020-01-02' });
+  await addTask({ title: 'Count next', owner: 'Pia' });
+  await addTask({ title: 'Count other', owner: 'Quin' });
+  await addTask({ title: 'Count nobody' });
+  const counts = async (query) => [...(await get(query)).matchAll(/<tr><th scope="row">(.*?)<\/tr>/g)]
+    .map(([, line]) => line.replace(/<[^>]*>/g, ' ').trim().split(/\s{2,}/).join(' '));
+  assert.deepStrictEqual(await counts('/?q=count'), ['Pia 2 0 1', 'Quin 1 0 0', 'No owner 1 0 0']);
+  assert.deepStrictEqual(await counts('/?q=count&owner=Pia'), ['Pia 2 0 1']);
+  assert.deepStrictEqual(await counts('/?q=next&owner=Pia'), ['Pia 1 0 0']);
+  await post(`/tasks/${id}/toggle`);
+  assert.deepStrictEqual(await counts('/?owner=Pia'), ['Pia 1 1 0']);
+  assert.doesNotMatch(await get('/?q=matches-nothing'), /<table/);
+});
