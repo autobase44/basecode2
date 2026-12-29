@@ -74,3 +74,14 @@ test('the chosen sort is remembered on the next visit, and an unknown one is ign
   assert.strictEqual(unknown.headers.get('set-cookie'), null);
   assert.match(await unknown.text(), /<option value="priority" selected>/);
 });
+
+test('the owner summary follows the search and owner filter', async () => {
+  await add({ title: 'Tally one', owner: 'Pat <i>', due: '2020-01-02' });
+  await add({ title: 'Tally two', owner: 'Pat <i>' });
+  await add({ title: 'Tally three' });
+  const rows = async (query) => [...(await get(`/?${query}`)).matchAll(/<tr><th scope="row">.*?<\/tr>/g)]
+    .map(([row]) => row.replace(/<[^>]+>/g, ' ').trim().split(/\s{2,}/).join(' | '));
+  assert.deepStrictEqual(await rows('q=tally'), ['Pat &lt;i&gt; | 2 | 0 | 1', 'No owner | 1 | 0 | 0']);
+  assert.deepStrictEqual(await rows('q=two&owner=Pat+%3Ci%3E'), ['Pat &lt;i&gt; | 1 | 0 | 0']);
+  assert.doesNotMatch(await get('/?q=nothing-like-this'), /data-testid="owners"/);
+});
