@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks, summary } = require('../lib/tasks');
+const { createStore, sortTasks, summary, isOverdue, filterTasks, ownerSummary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 
 const titles = (tasks) => tasks.map((task) => task.title);
@@ -51,4 +51,36 @@ test('a due date is optional but must be a real date', () => {
   assert.strictEqual(store.add({ title: 'a' }).due, '');
   assert.strictEqual(store.add({ title: 'b', due: '2028-02-29' }).due, '2028-02-29');
   for (const due of ['2027-02-30', '2027-13-01', 'tomorrow']) assert.throws(() => store.add({ title: 'c', due }), /real date/);
+});
+
+const DAY = '2027-01-15';
+const teamTasks = () => createStore([
+  { title: 'nobody', due: '2027-01-01' }, { title: 'late', owner: 'Dana', due: '2027-01-14' },
+  { title: 'today', owner: 'dana ', due: DAY }, { title: 'finished late', owner: 'Dana', due: '2027-01-01', done: true },
+  { title: 'someday', owner: 'Ada' }, { title: 'named none', owner: 'none' },
+]).list();
+
+test('only open tasks due before today are overdue', () => {
+  assert.deepStrictEqual(titles(teamTasks().filter((task) => isOverdue(task, DAY))), ['nobody', 'late']);
+});
+
+test('the owner summary counts open, done and overdue tasks, with no owner last', () => {
+  const rows = ownerSummary(teamTasks(), DAY).map(({ name, open, done, overdue }) => [name, open, done, overdue]);
+  assert.deepStrictEqual(rows, [['Ada', 1, 0, 0], ['Dana', 2, 1, 1], ['none', 1, 0, 0], ['No owner', 1, 0, 1]]);
+});
+
+test('no owner stays last when every other task is done', () => {
+  const tasks = createStore([{ title: 'a' }, { title: 'b', owner: 'Lee', done: true }]).list();
+  assert.deepStrictEqual(ownerSummary(tasks, DAY).map(({ name }) => name), ['Lee', 'No owner']);
+});
+
+test('the owner and status filters combine', () => {
+  const pick = (filters) => titles(filterTasks(teamTasks(), filters, DAY));
+  assert.strictEqual(pick({}).length, 6);
+  assert.deepStrictEqual(pick({ owner: 'owner:dana' }), ['late', 'today', 'finished late']);
+  assert.deepStrictEqual(pick({ owner: 'none' }), ['nobody']);
+  assert.deepStrictEqual(pick({ owner: 'owner:none' }), ['named none']);
+  assert.deepStrictEqual(pick({ status: 'done' }), ['finished late']);
+  assert.deepStrictEqual(pick({ owner: 'owner:dana', status: 'open' }), ['late', 'today']);
+  assert.deepStrictEqual(pick({ owner: 'owner:dana', status: 'overdue' }), ['late']);
 });
