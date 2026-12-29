@@ -69,3 +69,27 @@ test('the page combines the search and the owner filter and escapes the search',
   assert.match(html, /<option value="Dana" selected>/);
   assert.match(await get('/?q=%22%3E%3Cscript%3E'), /value="&quot;&gt;&lt;script&gt;"[^]*No tasks match/);
 });
+
+test('the chosen sort is remembered for later visits and works with the filters', async () => {
+  await addTask({ title: 'Sort late', owner: 'Zoe', priority: 5, due: '2999-02-01' });
+  await addTask({ title: 'Sort soon', owner: 'Zoe', priority: 1, due: '2999-01-01' });
+  const order = (html) => [...html.matchAll(/class="title">(Sort \w+)</g)].map((match) => match[1]);
+  const visit = (path, cookie = '') => fetch(base + path, { headers: { cookie } });
+
+  const chosen = await visit('/?q=sort&owner=Zoe&sort=due');
+  assert.deepStrictEqual(order(await chosen.text()), ['Sort soon', 'Sort late']);
+  const cookie = chosen.headers.get('set-cookie').split(';')[0];
+  assert.match(chosen.headers.get('set-cookie'), /Max-Age=31536000/);
+
+  const later = await (await visit('/', `other=1; ${cookie}`)).text();
+  assert.deepStrictEqual(order(later), ['Sort soon', 'Sort late']);
+  assert.match(later, /<option value="due" selected>/);
+  assert.deepStrictEqual(order(await (await visit('/?sort=priority', cookie)).text()), ['Sort late', 'Sort soon']);
+});
+
+test('an unknown sort falls back to priority and is not saved', async () => {
+  const response = await fetch(`${base}/?sort=constructor`, { headers: { cookie: 'sort=toString' } });
+  assert.strictEqual(response.status, 200);
+  assert.strictEqual(response.headers.get('set-cookie'), null);
+  assert.match(await response.text(), /<option value="priority" selected>/);
+});
