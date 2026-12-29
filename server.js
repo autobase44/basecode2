@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore } = require('./lib/tasks');
+const { SORT_LABELS, createStore } = require('./lib/tasks');
 const { queryString, renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -26,12 +26,19 @@ function readForm(req) {
   });
 }
 
+/** The sort picked in the form, else the one this browser picked before, else by priority. */
+function chosenSort(req, searchParams) {
+  const remembered = /(?:^|;\s*)sort=(\w+)/.exec(req.headers.cookie || '');
+  return [searchParams.get('sort'), remembered && remembered[1]].find((sort) => Object.hasOwn(SORT_LABELS, sort)) || 'priority';
+}
+
 const server = http.createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   const filter = { q: searchParams.get('q') || '', owner: searchParams.get('owner') || '' };
+  const sort = chosenSort(req, searchParams);
   const redirect = (location) => { res.writeHead(303, { Location: location }); res.end(); };
   const back = (extra) => redirect(`/${queryString(filter, extra)}`);
-  const page = (status, view) => send(res, status, 'text/html', renderPage(store.list(), { ...filter, ...view }));
+  const page = (status, view) => send(res, status, 'text/html', renderPage(store.list(), { ...filter, sort, ...view }));
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
@@ -60,6 +67,7 @@ const server = http.createServer(async (req, res) => {
       return page(400, { error: error.message, editId: id, draft: input });
     }
   }
+  if (pathname === '/' && searchParams.has('sort')) res.setHeader('Set-Cookie', `sort=${sort}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
   if (pathname === '/') return page(200, { editId: searchParams.get('edit'), deleted: store.getDeleted(searchParams.get('deleted')) });
   return send(res, 404, 'text/plain', 'Not found');
 });

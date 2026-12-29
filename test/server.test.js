@@ -77,3 +77,19 @@ test('text from people is escaped everywhere it is shown', () => {
     assert.doesNotMatch(renderPage([task], view), /<script>/);
   }
 });
+
+test('the chosen sort is remembered for the browser, and works with the filter', async () => {
+  const order = (html) => [...html.matchAll(/<span class="title">([^<]*)</g)].map((match) => match[1]);
+  const byOwner = ['Renew the domain', 'Update the price list', 'Reply to the supplier', 'Plan the summer party', 'Order new chairs'];
+  const chosen = await fetch(`${base}/?sort=owner`);
+  assert.deepStrictEqual(order(await chosen.text()), byOwner);
+  const cookie = chosen.headers.get('set-cookie').split(';')[0];
+  const later = async (path, value = cookie) => (await fetch(base + path, { headers: { cookie: value } })).text();
+
+  const html = await later('/', `other=1; ${cookie}`);
+  assert.deepStrictEqual(order(html), byOwner);
+  assert.match(html, /<option value="owner" selected>/);
+  assert.deepStrictEqual(order(await later('/?q=the&owner=Omar')), ['Reply to the supplier', 'Plan the summer party']);
+  assert.match(await later('/?sort=priority'), /<option value="priority" selected>/);
+  for (const bad of ['sort=nonsense', 'sort=constructor']) assert.match(await later('/', bad), /<option value="priority" selected>/);
+});
