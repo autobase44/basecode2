@@ -73,3 +73,17 @@ test('the chosen sort is remembered, and an unknown one is ignored', async () =>
     assert.match(await open('/', `sort=${bad}`), /<option value="priority" selected>Priority/);
   }
 });
+
+test('the owner summary follows the search and the owner filter', async () => {
+  await post('/tasks', { title: 'Late report', owner: 'Zoe', due: '2020-01-02' });
+  await post('/tasks', { title: 'Next report', owner: 'Zoe' });
+  await post('/tasks', { title: 'Shared report' });
+  const counts = async (path) => Object.fromEntries([...(await get(path)).matchAll(/<th scope="row">(.*?)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)</g)]
+    .map(([, owner, ...numbers]) => [owner, numbers.map(Number)]));
+  const all = await counts('/');
+  assert.deepStrictEqual(all.Zoe, [2, 0, 1]);
+  assert.deepStrictEqual(all['No owner'], [1, 0, 0]);
+  assert.deepStrictEqual(await counts('/?q=report'), { Zoe: [2, 0, 1], 'No owner': [1, 0, 0] });
+  assert.deepStrictEqual(await counts('/?q=next&owner=Zoe'), { Zoe: [1, 0, 0] });
+  assert.doesNotMatch(await get('/?q=zzz'), /<table/);
+});
