@@ -1,0 +1,78 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { server } = require('../server');
+
+let base;
+test.before(async () => {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(() => { server.close(); server.closeAllConnections(); });
+
+const get = async (path) => (await fetch(base + path)).text();
+const post = (path, form = {}) => fetch(base + path, { method: 'POST', body: new URLSearchParams(form), redirect: 'manual' });
+const addTask = async (form) => {
+  assert.strictEqual((await post('/tasks', form)).status, 303);
+  const html = await get(`/?${new URLSearchParams({ q: form.title })}`);
+  return html.match(/<li id="task-(\d+)"/)[1];
+};
+
+test('the page counts the sample tasks correctly', async () => {
+  assert.match(await get('/'), /1 of 5 done, 4 open/);
+});
+
+test('a task is shown as overdue until it is done', async () => {
+  const id = await addTask({ title: 'Late one', due: '2020-01-02' });
+  const late = await get('/?q=Late+one');
+  assert.match(late, /class="overdue"/);
+  assert.match(late, /Overdue<\/strong> Due <time datetime="2020-01-02">2 Jan 2020/);
+  assert.match(await get('/digest'), /- Late one - overdue, was due 2020-01-02/);
+  await post(`/tasks/${id}/toggle`);
+  assert.doesNotMatch(await get('/?q=Late+one'), /Overdue<\/strong>/);
+  assert.doesNotMatch(await get('/digest'), /Late one/);
+});
+
+test('a task is edited in its row and keeps the filter', async () => {
+  const id = await addTask({ title: 'Edit me', owner: 'Dana', due: '2030-01-02' });
+  assert.match(await get(`/?edit=${id}`), new RegExp(`action="/tasks/${id}/edit"`));
+  const saved = await post(`/tasks/${id}/edit?q=Edit&owner=Zoë+%26+Co`, { title: 'Edited "well"', owner: 'Zoë & Co', priority: '5', due: '' });
+  assert.strictEqual(saved.status, 303);
+  const html = await get(saved.headers.get('location'));
+  assert.match(html, /<span class="title">Edited &quot;well&quot;<\/span>\s*<span class="owner">Zoë &amp; Co<\/span>\s*<span class="priority p5">/);
+  assert.doesNotMatch(html, /2 Jan 2030/);
+});
+
+test('a refused edit shows why and keeps what was typed', async () => {
+  const id = await addTask({ title: 'Keep me' });
+  const refused = await post(`/tasks/${id}/edit`, { title: ' ', owner: 'Typed', priority: '3', due: '' });
+  assert.strictEqual(refused.status, 400);
+  const html = await refused.text();
+  assert.match(html, /role="alert">A task needs a title/);
+  assert.match(html, /value="Typed"/);
+  assert.match(await get('/?q=Keep+me'), /<span class="title">Keep me</);
+});
+
+test('a deleted task offers undo, which brings it back', async () => {
+  const id = await addTask({ title: 'Remove me' });
+  const gone = await post(`/tasks/${id}/delete?q=Remove`);
+  const location = gone.headers.get('location');
+  assert.strictEqual(location, `/?q=Remove&deleted=${id}`);
+  const html = await get(location);
+  assert.match(html, /No tasks match/);
+  assert.ok(html.includes(`action="/tasks/${id}/restore?q=Remove"`));
+  assert.strictEqual((await post(`/tasks/${id}/restore`)).status, 303);
+  const back = await get(location);
+  assert.match(back, /<span class="title">Remove me</);
+  assert.doesNotMatch(back, /Undo/);
+});
+
+test('adding a task drops a filter that would hide it', async () => {
+  assert.strictEqual((await post('/tasks?q=abc', { title: 'abc 1' })).headers.get('location'), '/?q=abc');
+  assert.strictEqual((await post('/tasks?q=abc', { title: 'other' })).headers.get('location'), '/');
+});
+
+test('changing a task that does not exist is a 404', async () => {
+  for (const action of ['toggle', 'edit', 'delete', 'restore']) {
+    assert.strictEqual((await post(`/tasks/9999/${action}`, { title: 'x' })).status, 404);
+  }
+});
