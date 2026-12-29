@@ -2,16 +2,11 @@ const http = require('node:http');
 const { createStore } = require('./lib/tasks');
 const { renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
+const sampleTasks = require('./lib/sample-tasks');
 
 const PORT = Number(process.env.PORT) || 3000;
 
-const store = createStore([
-  { title: 'Renew the domain', owner: 'Dana', priority: 5 },
-  { title: 'Reply to the supplier', owner: 'Omar', priority: 4 },
-  { title: 'Update the price list', owner: 'Dana', priority: 3 },
-  { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true },
-  { title: 'Plan the summer party', owner: 'Omar', priority: 1 },
-]);
+const store = createStore(sampleTasks);
 
 const send = (res, status, type, body) => {
   res.writeHead(status, { 'Content-Type': `${type}; charset=utf-8` });
