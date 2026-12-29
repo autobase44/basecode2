@@ -74,3 +74,29 @@ test('a done task past its date is not marked, and text is escaped', () => {
   assert.doesNotMatch(html, />Overdue</);
   assert.doesNotMatch(html, /<b>|<i>/);
 });
+
+test('the chosen sort order is remembered and works with the filter', async () => {
+  const order = (html) => [...html.matchAll(/class="title">([^<]*)</g)].map((match) => match[1]);
+  const visit = async (path, cookie = '') => {
+    const res = await fetch(base + path, { headers: { cookie } });
+    return { cookie: res.headers.get('set-cookie'), html: await res.text() };
+  };
+  const byDue = ['Update the price list', 'Reply to the supplier', 'Renew the domain', 'Plan the summer party', 'Order new chairs'];
+  const chosen = await visit('/?sort=due');
+  assert.deepStrictEqual(order(chosen.html), byDue);
+  assert.match(chosen.cookie, /^sort=due;.*Max-Age=\d+/);
+
+  const later = await visit('/', 'other=1; sort=due');
+  assert.deepStrictEqual(order(later.html), byDue);
+  assert.match(later.html, /value="due" selected/);
+  assert.deepStrictEqual(order((await visit('/?owner=Dana&q=the', 'sort=due')).html), ['Update the price list', 'Renew the domain']);
+
+  const byPriority = order((await visit('/')).html);
+  assert.strictEqual(byPriority[0], 'Renew the domain');
+  for (const bad of ['nope', 'constructor']) {
+    const res = await visit(`/?sort=${bad}`, `sort=${bad}`);
+    assert.strictEqual(res.cookie, null);
+    assert.deepStrictEqual(order(res.html), byPriority);
+    assert.deepStrictEqual(order((await visit(`/?sort=${bad}`, 'sort=due')).html), byDue);
+  }
+});

@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore, dayString } = require('./lib/tasks');
+const { SORT_LABELS, createStore, dayString } = require('./lib/tasks');
 const { renderPage, withFilter } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -24,6 +24,14 @@ function readForm(req) {
     req.on('data', (chunk) => { body += chunk; });
     req.on('end', () => resolve(Object.fromEntries(new URLSearchParams(body))));
   });
+}
+
+const knownSort = (value) => (Object.hasOwn(SORT_LABELS, value || '') ? value : undefined);
+
+/** The sort order this browser chose last, if any. */
+function rememberedSort(req) {
+  const [, value] = (req.headers.cookie || '').match(/(?:^|;\s*)sort=([^;]*)/) || [];
+  return knownSort(value);
 }
 
 const server = http.createServer(async (req, res) => {
@@ -57,7 +65,9 @@ const server = http.createServer(async (req, res) => {
     return redirect(withFilter('/', filter, action === 'delete' ? { deleted: task.id } : {}));
   }
   if (pathname === '/') {
-    const view = { ...filter, edit: searchParams.get('edit'), deleted: store.getDeleted(searchParams.get('deleted')) };
+    const chosen = knownSort(searchParams.get('sort'));
+    if (chosen) res.setHeader('Set-Cookie', `sort=${chosen}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`);
+    const view = { ...filter, sort: chosen || rememberedSort(req), edit: searchParams.get('edit'), deleted: store.getDeleted(searchParams.get('deleted')) };
     return send(res, 200, 'text/html', renderPage(store.list(), view));
   }
   return send(res, 404, 'text/plain', 'Not found');
