@@ -119,3 +119,19 @@ test('an unknown sort falls back to priority and is not remembered', async () =>
   assert.match(await response.text(), /<option value="priority" selected>/);
   assert.match(await (await getAs('sort=constructor')).text(), /<option value="priority" selected>/);
 });
+
+const ownerRows = (html) => [...html.matchAll(/<th scope="row">([^<]*)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)<\/td>/g)]
+  .map(([, owner, ...counts]) => [owner, ...counts.map(Number)]);
+
+test('the owner summary follows the search and owner filter', async () => {
+  const late = await addTask({ title: 'Count late', owner: 'Una', due: '2000-01-01' });
+  await addTask({ title: 'Count plain', owner: 'Una' });
+  await addTask({ title: 'Count other', owner: 'Vic' });
+  await addTask({ title: 'Count nobody' });
+  assert.deepStrictEqual(ownerRows(await get('/?q=count')), [['Una', 2, 0, 1], ['Vic', 1, 0, 0], ['No owner', 1, 0, 0]]);
+  assert.deepStrictEqual(ownerRows(await get('/?owner=Una')), [['Una', 2, 0, 1]]);
+  assert.deepStrictEqual(ownerRows(await get('/?q=late&owner=Una')), [['Una', 1, 0, 1]]);
+  await post(`/tasks/${late}/toggle`);
+  assert.deepStrictEqual(ownerRows(await get('/?owner=Una')), [['Una', 1, 1, 0]]);
+  assert.doesNotMatch(await get('/?q=nothing-like-this'), /<table/);
+});
