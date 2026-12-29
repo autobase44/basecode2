@@ -53,3 +53,15 @@ test('the form saves a due date, allows none and refuses a bad one', async () =>
   assert.match(html, /dated<\/span>[^]*?<time class="due" datetime="2027-03-04">Due 4 Mar 2027<\/time>/);
   assert.ok(titles(html).includes('undated') && !titles(html).includes('bad'));
 });
+
+test('the owner table ignores the sort and follows a task being marked done', async () => {
+  const table = async (path) => (await (await get(path)).text()).match(/<table[^]*<\/table>/)[0];
+  const omar = (html) => html.match(/>Omar<\/th>(.*?)<\/tr>/)[1].match(/\d+/g).map(Number);
+  const before = await table('/');
+  for (const sort of ['due', 'owner']) assert.strictEqual(await table(`/?sort=${sort}`), before);
+  assert.deepStrictEqual(omar(before), [2, 0, 1]);
+  await post('/tasks/2/toggle', {});
+  assert.deepStrictEqual(omar(await table('/')), [1, 1, 0]);
+  await post('/tasks/2/toggle', {});
+  assert.strictEqual(await table('/'), before);
+});
