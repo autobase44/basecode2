@@ -61,3 +61,16 @@ test('the page combines search and owner', async () => {
   assert.match(html, /Plan the summer party/);
   assert.doesNotMatch(html, /Renew the domain|Update the price list/);
 });
+
+test('the chosen sort is remembered on the next visit, and an unknown one is ignored', async () => {
+  const chosen = await fetch(`${base}/?sort=owner`);
+  const cookie = chosen.headers.get('set-cookie').split(';')[0];
+  const visit = async (path, headers) => (await fetch(base + path, { headers })).text();
+  const html = await visit('/', { cookie: `other=1; ${cookie}` });
+  assert.match(html, /<option value="owner" selected>/);
+  assert.ok(html.indexOf('Update the price list') < html.indexOf('Reply to the supplier'));
+  assert.match(await visit('/', {}), /<option value="priority" selected>/);
+  const unknown = await fetch(`${base}/?sort=constructor`, { headers: { cookie: 'sort=toString' } });
+  assert.strictEqual(unknown.headers.get('set-cookie'), null);
+  assert.match(await unknown.text(), /<option value="priority" selected>/);
+});
