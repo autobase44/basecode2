@@ -1,6 +1,6 @@
 const http = require('node:http');
-const { SORTS, createStore } = require('./lib/tasks');
-const { renderPage } = require('./lib/page');
+const { NO_OWNER, SORTS, STATUSES, createStore } = require('./lib/tasks');
+const { filterQuery, renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -26,6 +26,16 @@ function readSort(req, searchParams) {
   return [searchParams.get('sort'), cookie && cookie[1]].find((sort) => Object.hasOwn(SORTS, sort)) || 'priority';
 }
 
+/** The filters in the address. Unknown owners and statuses are ignored. */
+function readFilters(searchParams) {
+  const owner = searchParams.get('owner');
+  const status = searchParams.get('status');
+  return {
+    owner: store.list().some((task) => (task.owner || NO_OWNER) === owner) ? owner : '',
+    status: Object.hasOwn(STATUSES, status) ? status : '',
+  };
+}
+
 function readForm(req) {
   return new Promise((resolve) => {
     let body = '';
@@ -36,7 +46,7 @@ function readForm(req) {
 
 const server = http.createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
-  const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
+  const back = () => { res.writeHead(303, { Location: `/${filterQuery(readFilters(searchParams))}` }); res.end(); };
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
@@ -53,7 +63,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/') {
     const sort = readSort(req, searchParams);
     if (searchParams.has('sort')) res.setHeader('Set-Cookie', `sort=${sort}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
-    return send(res, 200, 'text/html', renderPage(store.list(), sort));
+    return send(res, 200, 'text/html', renderPage(store.list(), { sort, ...readFilters(searchParams) }));
   }
   return send(res, 404, 'text/plain', 'Not found');
 });
