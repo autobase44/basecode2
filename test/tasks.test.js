@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks } = require('../lib/tasks');
+const { createStore, sortTasks, summary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
+const { renderPage } = require('../lib/page');
 
 const titles = (tasks) => tasks.map((task) => task.title);
 
@@ -14,6 +15,20 @@ test('the most urgent open task comes first and done tasks go last', () => {
 
 test('a task needs a title', () => {
   assert.throws(() => createStore().add({ title: '  ' }), /needs a title/);
+});
+
+test('the counts separate finished tasks from open ones', () => {
+  const store = createStore([
+    { title: 'pay rent', priority: 5 }, { title: 'order chairs', priority: 2, done: true }, { title: 'call back', priority: 4 },
+  ]);
+  assert.deepStrictEqual(summary(store.list()), { total: 3, done: 1, open: 2 });
+});
+
+test('the page title shows the number of open tasks', () => {
+  const store = createStore([
+    { title: 'pay rent', priority: 5 }, { title: 'order chairs', priority: 2, done: true }, { title: 'call back', priority: 4 },
+  ]);
+  assert.match(renderPage(store.list()), /<h1>Team tasks \(2\)<\/h1>/);
 });
 
 test('the digest lists the open tasks of priority 4 and 5', () => {
