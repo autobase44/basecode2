@@ -13,10 +13,6 @@ test('owners are still escaped', () => {
   assert.ok(html.includes('<strong class="owner">&lt;Dana&gt;</strong>'));
 });
 
-test('the page has a Print button that prints the list', () => {
-  assert.ok(page.includes('onclick="window.print()"'));
-});
-
-test('the Print button is left out of the printed page', () => {
-  assert.ok(page.includes('@media print { .no-print { display: none; } }'));
+test('the page has no Print button', () => {
+  assert.ok(!page.includes('window.print()'));
 });
