@@ -62,3 +62,32 @@ test('the chosen sort holds after adding and toggling a task', async () => {
   assert.match(toggled, /sort=due" aria-current="true"/);
   assert.deepStrictEqual(titles(toggled).slice(0, 2), ['Overdue', 'Update the price list']);
 });
+
+const owners = (html) => [...html.matchAll(/<th scope="row">([^<]*)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)</g)]
+  .map(([, owner, ...counts]) => [owner, ...counts.map(Number)]);
+
+test('the list and the owner summary follow the filters', async () => {
+  const html = await (await get('/?owner=Dana&status=open')).text();
+  assert.deepStrictEqual(titles(html), ['Renew the domain', 'Update the price list']);
+  assert.deepStrictEqual(owners(html), [['Dana', 2, 0, 0]]);
+  assert.match(html, /<a href="\/\?sort=due&amp;owner=Dana&amp;status=open">/);
+
+  const none = await (await get('/?owner=Zoe')).text();
+  assert.match(none, /No tasks match these filters/);
+  assert.deepStrictEqual(owners(none), []);
+});
+
+test('the filters hold after adding and toggling a task', async () => {
+  const post = (path, form) => fetch(base + path, { method: 'POST', body: new URLSearchParams(form), redirect: 'manual' });
+  const page = await (await get('/?owner=R%26D+%22x%22&status=open')).text();
+  const action = page.match(/action="(\/tasks\?[^"]*)"/)[1].replaceAll('&amp;', '&');
+  const added = await post(action, { title: 'Late', owner: 'R&D "x"', due: '2020-01-01' });
+  const location = added.headers.get('location');
+  assert.strictEqual(location, '/?owner=R%26D+%22x%22&status=open');
+  const html = await (await get(location)).text();
+  assert.deepStrictEqual(titles(html), ['Late']);
+  assert.deepStrictEqual(owners(html), [['R&amp;D &quot;x&quot;', 1, 0, 1]]);
+
+  const toggle = html.match(/action="(\/tasks\/\d+\/toggle[^"]*)"/)[1].replaceAll('&amp;', '&');
+  assert.strictEqual((await post(toggle, {})).headers.get('location'), location);
+});
