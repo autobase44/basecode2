@@ -46,3 +46,19 @@ test('the form saves a due date and refuses an invalid one', async () => {
   assert.match(await (await post('2027-03-05')).text(), /<time class="due" datetime="2027-03-05">Due Mar 5, 2027<\/time>/);
   assert.strictEqual((await post('2027-02-30')).status, 400);
 });
+
+test('the chosen sort holds after adding and toggling a task', async () => {
+  const cookie = (await get('/?sort=due')).headers.get('set-cookie').split(';')[0];
+  // Follows the redirect by hand, as a browser sends its cookie along.
+  const post = async (path, form) => {
+    const res = await fetch(base + path, { method: 'POST', body: new URLSearchParams(form), headers: { cookie }, redirect: 'manual' });
+    return (await get(res.headers.get('location'), cookie)).text();
+  };
+  const added = await post('/tasks', { title: 'Overdue', due: '2020-01-01' });
+  assert.match(added, /sort=due" aria-current="true"/);
+  assert.deepStrictEqual(titles(added).slice(0, 2), ['Overdue', 'Reply to the supplier']);
+
+  const toggled = await post('/tasks/2/toggle', {});
+  assert.match(toggled, /sort=due" aria-current="true"/);
+  assert.deepStrictEqual(titles(toggled).slice(0, 2), ['Overdue', 'Update the price list']);
+});

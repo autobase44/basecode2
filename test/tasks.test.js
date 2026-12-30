@@ -23,10 +23,10 @@ test('the digest lists the open tasks of priority 4 and 5', () => {
   assert.strictEqual(digest(store.list()), 'Needs attention:\n- pay rent (Dana)\n- call back');
 });
 
-test('the summary counts only the done tasks as done', () => {
-  const store = createStore([{ title: 'a' }, { title: 'b', done: true }, { title: 'c' }]);
+test('the summary counts only done tasks as done', () => {
+  const store = createStore([{ title: 'a', done: true }, { title: 'b' }, { title: 'c' }]);
   assert.deepStrictEqual(summary(store.list()), { total: 3, done: 1, open: 2 });
-  store.toggle(1);
+  store.toggle(2);
   assert.deepStrictEqual(summary(store.list()), { total: 3, done: 2, open: 1 });
 });
 
