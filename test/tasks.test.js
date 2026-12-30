@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks, summary } = require('../lib/tasks');
+const { createStore, sortTasks, summary, ownerSummary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 
 const titles = (tasks) => tasks.map((task) => task.title);
@@ -21,6 +21,21 @@ test('the summary counts only done tasks as done', () => {
   assert.deepStrictEqual(summary(store.list()), { total: 3, done: 1, open: 2 });
   store.toggle(1);
   assert.deepStrictEqual(summary(store.list()), { total: 3, done: 2, open: 1 });
+});
+
+test('the owner summary counts open, done and overdue tasks per owner', () => {
+  const store = createStore([
+    { title: 'unowned' },
+    { title: 'late', owner: 'Omar', due: '2027-01-09' },
+    { title: 'due today', owner: 'Omar', due: '2027-01-10' },
+    { title: 'late but done', owner: 'Omar', due: '2027-01-01', done: true },
+    { title: 'one', owner: 'Dana' }, { title: 'same person', owner: 'dana', due: '2027-01-11' },
+  ]);
+  assert.deepStrictEqual(ownerSummary(store.list(), '2027-01-10'), [
+    { owner: 'Dana', open: 2, done: 0, overdue: 0 },
+    { owner: 'Omar', open: 2, done: 1, overdue: 1 },
+    { owner: '', open: 1, done: 0, overdue: 0 },
+  ]);
 });
 
 test('sorting by due date puts the soonest first and tasks without a date after them', () => {
