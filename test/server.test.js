@@ -30,3 +30,27 @@ test('the chosen sort is remembered on the next page load', async (t) => {
   assert.strictEqual((await choose('constructor')).status, 400);
   assert.deepStrictEqual(await load('sort=constructor'), { titles: expected.priority, selected: 'priority' });
 });
+
+test('the chosen filters apply to the list and the owner summary on the next page load', async (t) => {
+  await new Promise((resolve) => server.listen(0, resolve));
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const url = `http://localhost:${server.address().port}`;
+  const choose = (filters) => fetch(`${url}/filter`, { method: 'POST', body: new URLSearchParams(filters), redirect: 'manual' });
+  const load = async (cookie) => {
+    const html = await (await fetch(url, { headers: { cookie } })).text();
+    return {
+      titles: [...html.matchAll(/class="title">([^<]*)/g)].map((match) => match[1]),
+      owners: [...html.matchAll(/<th scope="row">([^<]*)/g)].map((match) => match[1]),
+    };
+  };
+
+  const response = await choose({ owner: 'Omar', status: 'open' });
+  assert.strictEqual(response.status, 303);
+  const cookie = response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ');
+  assert.deepStrictEqual(await load(cookie), { titles: ['Reply to the supplier', 'Plan the summer party'], owners: ['Omar'] });
+
+  assert.strictEqual((await choose({ status: 'constructor' })).status, 400);
+  const everything = await load('owner=%; status=constructor');
+  assert.strictEqual(everything.titles.length, 5);
+  assert.deepStrictEqual(everything.owners, ['Dana', 'Lee', 'Omar']);
+});

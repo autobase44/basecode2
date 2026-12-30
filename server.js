@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore, isSort } = require('./lib/tasks');
+const { createStore, isSort, isStatus, ownersOf } = require('./lib/tasks');
 const { renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -28,10 +28,23 @@ function readForm(req) {
   });
 }
 
-/** The sort this browser chose last, or the default. */
-function savedSort(req) {
-  const [, value] = (req.headers.cookie || '').match(/(?:^|;\s*)sort=([^;]*)/) || [];
-  return isSort(value) ? value : 'priority';
+function readCookie(req, name) {
+  const pair = (req.headers.cookie || '').split(/;\s*/).find((entry) => entry.startsWith(`${name}=`));
+  try {
+    return decodeURIComponent(pair ? pair.slice(name.length + 1) : '');
+  } catch {
+    return '';
+  }
+}
+
+/** The sort and filters this browser chose last, or the defaults. */
+function savedView(req, tasks) {
+  const [sort, owner, status] = ['sort', 'owner', 'status'].map((name) => readCookie(req, name));
+  return {
+    sort: isSort(sort) ? sort : 'priority',
+    owner: ownersOf(tasks).includes(owner) ? owner : '',
+    status: isStatus(status) ? status : 'all',
+  };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -54,9 +67,16 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Set-Cookie', `sort=${sort}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
     return back();
   }
+  if (req.method === 'POST' && pathname === '/filter') {
+    const { owner = '', status = 'all' } = await readForm(req);
+    if (!isStatus(status)) return send(res, 400, 'text/plain', 'Unknown status');
+    // No Max-Age: filters hide tasks, so they end with the browser session.
+    res.setHeader('Set-Cookie', [`owner=${encodeURIComponent(owner)}`, `status=${status}`].map((pair) => `${pair}; Path=/; HttpOnly; SameSite=Lax`));
+    return back();
+  }
   const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
   if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list(), savedSort(req)));
+  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list(), savedView(req, store.list())));
   return send(res, 404, 'text/plain', 'Not found');
 });
 
