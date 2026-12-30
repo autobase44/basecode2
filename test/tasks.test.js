@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createStore, sortTasks } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
+const { renderPage } = require('../lib/page');
 
 const titles = (tasks) => tasks.map((task) => task.title);
 
@@ -21,4 +22,9 @@ test('the digest lists the open tasks of priority 4 and 5', () => {
     { title: 'pay rent', owner: 'Dana', priority: 5 }, { title: 'water plants', priority: 2 }, { title: 'call back', priority: 4 },
   ]);
   assert.strictEqual(digest(store.list()), 'Needs attention:\n- pay rent (Dana)\n- call back');
+});
+
+test('the page ends with the public holiday notice', () => {
+  const html = renderPage(createStore().list());
+  assert.match(html, /<footer>Closed on public holidays<\/footer>\s*<\/body>/);
 });
