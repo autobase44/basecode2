@@ -1,6 +1,6 @@
 const http = require('node:http');
-const { DEFAULT_SORT, createStore, isSort } = require('./lib/tasks');
-const { renderPage } = require('./lib/page');
+const { DEFAULT_SORT, cleanFilter, createStore, isSort } = require('./lib/tasks');
+const { renderPage, withFilter } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -37,7 +37,8 @@ function readForm(req) {
 
 const server = http.createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
-  const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
+  const filter = () => cleanFilter(store.list(), Object.fromEntries(searchParams));
+  const back = () => { res.writeHead(303, { Location: withFilter('/', filter()) }); res.end(); };
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
@@ -54,7 +55,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/') {
     const picked = searchParams.get('sort');
     if (isSort(picked)) res.setHeader('Set-Cookie', `sort=${picked}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly`);
-    return send(res, 200, 'text/html', renderPage(store.list(), isSort(picked) ? picked : savedSort(req)));
+    return send(res, 200, 'text/html', renderPage(store.list(), isSort(picked) ? picked : savedSort(req), filter()));
   }
   return send(res, 404, 'text/plain', 'Not found');
 });

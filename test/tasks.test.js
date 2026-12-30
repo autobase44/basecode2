@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks, summary } = require('../lib/tasks');
+const {
+  cleanFilter, createStore, filterTasks, ownerSummary, sortTasks, summary,
+} = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 const { server } = require('../server');
 
@@ -75,4 +77,43 @@ test('the page remembers the picked order on the next visit', async (t) => {
   const again = await visit('', `other=1; ${picked.cookie.split(';')[0]}`);
   assert.deepStrictEqual(again, { cookie: null, current: 'Due date', first: 'Update the price list' });
   assert.strictEqual((await visit('?sort=nonsense', 'sort=broken')).current, 'Priority');
+});
+
+const owned = () => createStore([
+  { title: 'late', owner: 'Omar', priority: 5, due: '2027-01-09' }, { title: 'due today', owner: 'omar ', priority: 4, due: '2027-01-10' },
+  { title: 'late but done', owner: 'Dana', priority: 5, due: '2027-01-01', done: true }, { title: 'undated', owner: 'Dana' },
+  { title: 'nobody', priority: 5, due: '2027-01-01' },
+]).list();
+const counts = (tasks) => ownerSummary(tasks, '2027-01-10').map((row) => [row.owner, row.open, row.done, row.overdue]);
+
+test('the owner summary counts open, done and overdue tasks, with unowned tasks last', () => {
+  assert.deepStrictEqual(counts(owned()), [['Dana', 1, 1, 0], ['Omar', 2, 0, 1], ['', 1, 0, 1]]);
+});
+
+test('the owner summary follows the owner and priority filters', () => {
+  assert.deepStrictEqual(counts(filterTasks(owned(), { priority: '5' })), [['Dana', 0, 1, 0], ['Omar', 1, 0, 1], ['', 1, 0, 1]]);
+  assert.deepStrictEqual(counts(filterTasks(owned(), { owner: 'omar' })), [['Omar', 2, 0, 1]]);
+  assert.deepStrictEqual(counts(filterTasks(owned(), { owner: '(none)' })), [['', 1, 0, 1]]);
+  assert.deepStrictEqual(counts(filterTasks(owned(), { owner: 'omar', priority: '4' })), [['omar', 1, 0, 0]]);
+});
+
+test('unknown filter values are ignored', () => {
+  assert.deepStrictEqual(cleanFilter(owned(), { owner: 'nobody here', priority: '9' }), {});
+  assert.deepStrictEqual(cleanFilter(owned(), { owner: 'OMAR', priority: '5' }), { owner: 'omar', priority: '5' });
+});
+
+test('the page filters the list and the owner summary, and keeps the filter after adding and toggling', async (t) => {
+  await new Promise((resolve) => { server.listen(0, resolve); });
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const url = `http://localhost:${server.address().port}`;
+  const html = await (await fetch(`${url}/?owner=dana&priority=5`)).text();
+  assert.deepStrictEqual([...html.matchAll(/class="title">([^<]*)/g)].map((match) => match[1]), ['Renew the domain']);
+  assert.match(html, /<tr><th scope="row">Dana<\/th><td>1<\/td><td>0<\/td><td>0<\/td><\/tr><\/tbody>/);
+  assert.match(html, /1 of 5 done, 4 open/);
+  const post = async (path, body) => (await fetch(url + path, { method: 'POST', body, redirect: 'manual' })).headers.get('location');
+  const toggle = html.match(/action="(\/tasks\/\d+\/toggle[^"]*)"/)[1].replaceAll('&amp;', '&');
+  assert.strictEqual(await post(toggle), '/?owner=dana&priority=5');
+  assert.strictEqual(await post('/tasks?owner=dana', new URLSearchParams({ title: '<b>', owner: 'A&B "x"' })), '/?owner=dana');
+  const escaped = await (await fetch(`${url}/?owner=${encodeURIComponent('a&b "x"')}`)).text();
+  assert.match(escaped, /<th scope="row">A&amp;B &quot;x&quot;<\/th><td>1<\/td>/);
 });
