@@ -1,8 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks, summary } = require('../lib/tasks');
+const { createStore, sortTasks, summary, filterTasks, ownerSummary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 
+const { renderPage } = require('../lib/page');
 const { server } = require('../server');
 
 const titles = (tasks) => tasks.map((task) => task.title);
@@ -71,4 +72,53 @@ test('the chosen sort is saved in a cookie and used on the next load', async (t)
   assert.strictEqual(await current(`other=1; ${cookie}`), 'Owner');
   assert.strictEqual(await current(''), 'Priority');
   assert.strictEqual(await current('task_sort=nonsense'), 'Priority');
+});
+
+const DAY = '2027-01-15';
+const teamTasks = () => createStore([
+  { title: 'nobody', due: '2027-01-01' }, { title: 'late', owner: 'Dana', due: '2027-01-14' },
+  { title: 'today', owner: 'dana ', due: DAY }, { title: 'done late', owner: 'Dana', due: '2027-01-01', done: true },
+  { title: 'undated', owner: 'Ada' }, { title: 'named none', owner: 'none' },
+]).list();
+const counts = (tasks) => ownerSummary(tasks, DAY).map(({ name, open, done, overdue }) => [name, open, done, overdue]);
+
+test('the owner summary counts open, done and overdue tasks, with no owner last', () => {
+  assert.deepStrictEqual(counts(teamTasks()), [['Ada', 1, 0, 0], ['Dana', 2, 1, 1], ['none', 1, 0, 0], ['No owner', 1, 0, 1]]);
+  assert.deepStrictEqual(counts([]), []);
+});
+
+test('the filters combine and the owner summary follows them', () => {
+  const pick = (filters) => filterTasks(teamTasks(), filters, DAY);
+  assert.strictEqual(pick({}).length, 6);
+  assert.deepStrictEqual(titles(pick({ owner: 'none' })), ['nobody']);
+  assert.deepStrictEqual(titles(pick({ owner: 'owner:none' })), ['named none']);
+  assert.deepStrictEqual(titles(pick({ status: 'overdue' })), ['nobody', 'late']);
+  assert.deepStrictEqual(counts(pick({ status: 'done' })), [['Dana', 0, 1, 0]]);
+  assert.deepStrictEqual(counts(pick({ owner: 'owner:dana', status: 'open' })), [['Dana', 2, 0, 1]]);
+});
+
+test('the page shows the same filtered tasks in the list and the owner summary, and escapes names', () => {
+  const tasks = createStore([{ title: 'a', owner: '<b>"x"' }, { title: 'b', owner: 'Lee', done: true }]).list();
+  const html = renderPage(tasks, { owner: 'owner:<b>"x"' });
+  assert.match(html, /<tbody><tr><th scope="row">&lt;b&gt;&quot;x&quot;<\/th><td>1<\/td><td>0<\/td><td>0<\/td><\/tr><\/tbody>/);
+  assert.strictEqual(html.match(/<li /g).length, 1);
+  assert.match(html, /1 of 2 done, 1 open/);
+  assert.ok(!html.includes('<b>'));
+  assert.match(renderPage(tasks, { owner: 'owner:lee', status: 'open' }), /No tasks to show/);
+  assert.strictEqual(renderPage(tasks, { owner: 'owner:gone' }).match(/<li /g).length, 2);
+});
+
+test('the filters are saved in cookies next to the sort', async (t) => {
+  await new Promise((resolve) => server.listen(0, resolve));
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const selected = async (cookie) => [...(await (await fetch(url, { headers: { cookie } })).text())
+    .matchAll(/<select name="(?:owner|status)"[^>]*>.*?value="([^"]*)" selected/g)].map((match) => match[1]);
+
+  const response = await fetch(`${url}?owner=owner%3Aomar&status=overdue`, { redirect: 'manual' });
+  assert.strictEqual(response.status, 303);
+  const saved = response.headers.getSetCookie().map((entry) => entry.split(';')[0]);
+  assert.strictEqual(saved.length, 2);
+  assert.deepStrictEqual(await selected(['task_sort=due', ...saved].join('; ')), ['owner:omar', 'overdue']);
+  assert.deepStrictEqual(await selected('task_owner=%E0%A4%A; task_status=nonsense'), ['', 'all']);
 });

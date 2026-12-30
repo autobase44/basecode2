@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { DEFAULT_SORT, createStore, isSort } = require('./lib/tasks');
+const { createStore, isSort, isStatus } = require('./lib/tasks');
 const { renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -10,7 +10,7 @@ const inDays = (days) => new Date(Date.now() + days * 86400000).toISOString().sl
 
 const store = createStore([
   { title: 'Renew the domain', owner: 'Dana', priority: 5, due: inDays(7) },
-  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, due: inDays(2) },
+  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, due: inDays(-1) },
   { title: 'Update the price list', owner: 'Dana', priority: 3, due: inDays(4) },
   { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true, due: inDays(-1) },
   { title: 'Plan the summer party', owner: 'Omar', priority: 1 },
@@ -21,12 +21,21 @@ const send = (res, status, type, body) => {
   res.end(body);
 };
 
-// The chosen sort lives in a cookie, so it is still there after a reload.
-const SORT_COOKIE = 'task_sort';
+// The chosen sort and filters live in cookies, so they are still there after a reload.
+const COOKIES = { sort: 'task_sort', owner: 'task_owner', status: 'task_status' };
+const ACCEPTS = { sort: isSort, owner: () => true, status: isStatus };
 
-function savedSort(req) {
-  const match = (req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${SORT_COOKIE}=([^;]*)`));
-  return match && isSort(match[1]) ? match[1] : DEFAULT_SORT;
+function savedView(req) {
+  const view = {};
+  for (const [key, name] of Object.entries(COOKIES)) {
+    const pair = (req.headers.cookie || '').split(/;\s*/).find((entry) => entry.startsWith(`${name}=`));
+    if (!pair) continue;
+    try {
+      const value = decodeURIComponent(pair.slice(name.length + 1));
+      if (ACCEPTS[key](value)) view[key] = value;
+    } catch { /* A broken cookie counts as no choice. */ }
+  }
+  return view;
 }
 
 function readForm(req) {
@@ -54,12 +63,12 @@ const server = http.createServer(async (req, res) => {
   const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
   if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
   if (pathname === '/') {
-    const sort = searchParams.get('sort');
-    if (isSort(sort)) {
-      res.setHeader('Set-Cookie', `${SORT_COOKIE}=${sort}; Path=/; Max-Age=31536000; SameSite=Lax`);
+    const chosen = Object.keys(COOKIES).filter((key) => searchParams.has(key) && ACCEPTS[key](searchParams.get(key)));
+    if (chosen.length) {
+      res.setHeader('Set-Cookie', chosen.map((key) => `${COOKIES[key]}=${encodeURIComponent(searchParams.get(key))}; Path=/; Max-Age=31536000; SameSite=Lax`));
       return back();
     }
-    return send(res, 200, 'text/html', renderPage(store.list(), savedSort(req)));
+    return send(res, 200, 'text/html', renderPage(store.list(), savedView(req)));
   }
   return send(res, 404, 'text/plain', 'Not found');
 });
