@@ -1,16 +1,16 @@
 const http = require('node:http');
-const { createStore } = require('./lib/tasks');
+const { createStore, daysAgo } = require('./lib/tasks');
 const { renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
 
 const store = createStore([
-  { title: 'Renew the domain', owner: 'Dana', priority: 5 },
-  { title: 'Reply to the supplier', owner: 'Omar', priority: 4 },
-  { title: 'Update the price list', owner: 'Dana', priority: 3 },
-  { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true },
-  { title: 'Plan the summer party', owner: 'Omar', priority: 1 },
+  { title: 'Renew the domain', owner: 'Dana', priority: 5, createdAt: daysAgo(12) },
+  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, createdAt: daysAgo(3) },
+  { title: 'Update the price list', owner: 'Dana', priority: 3, createdAt: daysAgo(1) },
+  { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true, createdAt: daysAgo(20) },
+  { title: 'Plan the summer party', owner: 'Omar', priority: 1, createdAt: daysAgo(0) },
 ]);
 
 const send = (res, status, type, body) => {
