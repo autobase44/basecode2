@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks, summary } = require('../lib/tasks');
+const { createStore, sortTasks, summary, ownerSummary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 
 const titles = (tasks) => tasks.map((task) => task.title);
@@ -47,4 +47,21 @@ test('sorting by owner ignores case, keeps priority within an owner and puts uno
 test('a due date must be a real date', () => {
   assert.throws(() => createStore().add({ title: 'a', due: '2027-02-30' }), /real date/);
   assert.throws(() => createStore().add({ title: 'a', due: 'soon' }), /real date/);
+});
+
+test('the owner summary counts open, done and overdue tasks per owner, unowned last', () => {
+  const store = createStore([
+    { title: 'a', due: '2027-01-09' },
+    { title: 'b', owner: 'Omar', due: '2027-01-10' },
+    { title: 'c', owner: 'Dana', due: '2027-01-09' },
+    { title: 'd', owner: 'dana ', due: '2027-01-01', done: true },
+    { title: 'e', owner: 'Dana' },
+    { title: 'f', owner: 'Abe', done: true },
+  ]);
+  assert.deepStrictEqual(ownerSummary(store.list(), '2027-01-10'), [
+    { owner: 'Abe', open: 0, done: 1, overdue: 0 },
+    { owner: 'Dana', open: 2, done: 1, overdue: 1 },
+    { owner: 'Omar', open: 1, done: 0, overdue: 0 },
+    { owner: '', open: 1, done: 0, overdue: 1 },
+  ]);
 });
