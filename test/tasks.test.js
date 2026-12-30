@@ -27,3 +27,24 @@ test('the digest lists the open tasks of priority 4 and 5', () => {
   ]);
   assert.strictEqual(digest(store.list()), 'Needs attention:\n- pay rent (Dana)\n- call back');
 });
+
+test('sorting by due date puts the earliest first and tasks without one after', () => {
+  const store = createStore([
+    { title: 'no date', priority: 5 }, { title: 'later', due: '2027-02-01' }, { title: 'sooner', due: '2027-01-15' },
+    { title: 'done', due: '2026-01-01', done: true },
+  ]);
+  assert.deepStrictEqual(titles(sortTasks(store.list(), 'due')), ['sooner', 'later', 'no date', 'done']);
+});
+
+test('sorting by owner ignores case, keeps priority within an owner and puts unowned tasks after', () => {
+  const store = createStore([
+    { title: 'nobody', priority: 5 }, { title: 'omar', owner: 'Omar' }, { title: 'dana low', owner: 'dana', priority: 1 },
+    { title: 'dana high', owner: 'Dana', priority: 4 }, { title: 'done', owner: 'Abe', done: true },
+  ]);
+  assert.deepStrictEqual(titles(sortTasks(store.list(), 'owner')), ['dana high', 'dana low', 'omar', 'nobody', 'done']);
+});
+
+test('a due date must be a real date', () => {
+  assert.throws(() => createStore().add({ title: 'a', due: '2027-02-30' }), /real date/);
+  assert.throws(() => createStore().add({ title: 'a', due: 'soon' }), /real date/);
+});
