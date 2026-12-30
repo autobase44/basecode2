@@ -1,15 +1,18 @@
 const http = require('node:http');
-const { createStore } = require('./lib/tasks');
+const { DEFAULT_SORT, createStore, isSort } = require('./lib/tasks');
 const { renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
 
+// Sample due dates are relative to today, so they never look stale.
+const inDays = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+
 const store = createStore([
-  { title: 'Renew the domain', owner: 'Dana', priority: 5 },
-  { title: 'Reply to the supplier', owner: 'Omar', priority: 4 },
-  { title: 'Update the price list', owner: 'Dana', priority: 3 },
-  { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true },
+  { title: 'Renew the domain', owner: 'Dana', priority: 5, due: inDays(7) },
+  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, due: inDays(2) },
+  { title: 'Update the price list', owner: 'Dana', priority: 3, due: inDays(4) },
+  { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true, due: inDays(-1) },
   { title: 'Plan the summer party', owner: 'Omar', priority: 1 },
 ]);
 
@@ -26,15 +29,28 @@ function readForm(req) {
   });
 }
 
+const YEAR = 60 * 60 * 24 * 365;
+
+/** The sort in the address wins and is remembered in a cookie for the next visit. */
+function chooseSort(req, res, searchParams) {
+  const asked = searchParams.get('sort');
+  if (isSort(asked)) {
+    res.setHeader('Set-Cookie', `sort=${asked}; Path=/; Max-Age=${YEAR}; SameSite=Lax`);
+    return asked;
+  }
+  const saved = /(?:^|;\s*)sort=([^;]*)/.exec(req.headers.cookie || '');
+  return saved && isSort(saved[1]) ? saved[1] : DEFAULT_SORT;
+}
+
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
-    const { title, owner, priority } = await readForm(req);
+    const { title, owner, priority, due } = await readForm(req);
     try {
-      store.add({ title, owner, priority: Number(priority) || 3 });
+      store.add({ title, owner, due, priority: Number(priority) || 3 });
     } catch (error) {
       return send(res, 400, 'text/plain', error.message);
     }
@@ -42,7 +58,7 @@ const server = http.createServer(async (req, res) => {
   }
   const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
   if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
+  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list(), chooseSort(req, res, searchParams)));
   return send(res, 404, 'text/plain', 'Not found');
 });
 
