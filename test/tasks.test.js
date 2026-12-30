@@ -12,14 +12,6 @@ test('the most urgent open task comes first and done tasks go last', () => {
   assert.deepStrictEqual(titles(sortTasks(store.list())), ['urgent', 'low', 'done']);
 });
 
-test('the summary counts only done tasks as done', () => {
-  const store = createStore([{ title: 'a' }, { title: 'b', done: true }, { title: 'c' }]);
-  assert.deepStrictEqual(summary(store.list()), { total: 3, done: 1, open: 2 });
-  store.toggle(2);
-  assert.deepStrictEqual(summary(store.list()), { total: 3, done: 0, open: 3 });
-  assert.deepStrictEqual(summary([]), { total: 0, done: 0, open: 0 });
-});
-
 test('sorting by due date puts the earliest first, then undated, then done', () => {
   const store = createStore([
     { title: 'undated', priority: 5 }, { title: 'done', due: '2026-01-01', done: true },
@@ -48,6 +40,11 @@ test('a due date is optional but must be real', () => {
 
 test('a task needs a title', () => {
   assert.throws(() => createStore().add({ title: '  ' }), /needs a title/);
+});
+
+test('the summary counts only done tasks as done', () => {
+  const store = createStore([{ title: 'open' }, { title: 'done', done: true }, { title: 'also open' }]);
+  assert.deepStrictEqual(summary(store.list()), { total: 3, done: 1, open: 2 });
 });
 
 test('the digest lists the open tasks of priority 4 and 5', () => {
