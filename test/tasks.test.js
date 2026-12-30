@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks, summary } = require('../lib/tasks');
+const { createStore, filterTasks, ownerSummary, sortTasks, summary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 
 const titles = (tasks) => tasks.map((task) => task.title);
@@ -51,6 +51,34 @@ test('an unknown sort falls back to priority', () => {
   for (const sort of ['nope', 'toString', '', undefined]) {
     assert.deepStrictEqual(titles(sortTasks(store.list(), sort)), ['urgent', 'low']);
   }
+});
+
+const TODAY = '2027-03-10';
+const mixed = () => createStore([
+  { title: 'late', owner: 'Omar', due: '2027-03-09' }, { title: 'due today', owner: 'Omar', due: '2027-03-10' },
+  { title: 'late but done', owner: 'Omar', due: '2027-03-01', done: true }, { title: 'undated', owner: ' dana ' },
+  { title: 'late too', owner: 'Dana', due: '2026-12-31' }, { title: 'nobody', due: '2027-04-01' },
+]).list();
+
+test('only open tasks due before today are overdue', () => {
+  assert.deepStrictEqual(titles(filterTasks(mixed(), { status: 'overdue' }, TODAY)), ['late', 'late too']);
+});
+
+test('tasks are filtered by status and owner together', () => {
+  const show = (filters) => titles(filterTasks(mixed(), filters, TODAY));
+  assert.strictEqual(show({}).length, 6);
+  assert.deepStrictEqual(show({ status: 'done' }), ['late but done']);
+  assert.deepStrictEqual(show({ owner: 'Dana' }), ['undated', 'late too']);
+  assert.deepStrictEqual(show({ owner: 'Omar', status: 'open' }), ['late', 'due today']);
+  assert.deepStrictEqual(show({ owner: '' }), ['nobody']);
+});
+
+test('the owner summary counts open, done and overdue tasks, with no owner last', () => {
+  assert.deepStrictEqual(ownerSummary(mixed(), TODAY), [
+    { owner: 'dana', open: 2, done: 0, overdue: 1 },
+    { owner: 'Omar', open: 2, done: 1, overdue: 1 },
+    { owner: '', open: 1, done: 0, overdue: 0 },
+  ]);
 });
 
 test('a due date is optional but must be a real day', () => {

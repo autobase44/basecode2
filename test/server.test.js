@@ -62,3 +62,42 @@ test('the chosen sort holds after adding and toggling a task', async () => {
   assert.match(toggled, /sort=due" aria-current="true"/);
   assert.deepStrictEqual(titles(toggled).slice(0, 2), ['Overdue', 'Update the price list']);
 });
+
+// The tests below run after the ones above added "Dated" and "Overdue" (no owner) and finished "Reply to the supplier" (Omar).
+const owners = (html) => [...html.matchAll(/<tr><th scope="row">([^<]*)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)<\/td>/g)]
+  .map(([, owner, ...counts]) => [owner, ...counts.map(Number)]);
+
+test('the owner summary counts only the tasks the filters show', async () => {
+  const page = async (path) => (await get(path)).text();
+  assert.deepStrictEqual(owners(await page('/')), [['Dana', 2, 0, 0], ['Lee', 0, 1, 0], ['Omar', 1, 1, 0], ['No owner', 2, 0, 1]]);
+  assert.deepStrictEqual(owners(await page('/?status=done')), [['Lee', 0, 1, 0], ['Omar', 0, 1, 0]]);
+
+  const omar = await page('/?status=open&owner=omar');
+  assert.deepStrictEqual(owners(omar), [['Omar', 1, 0, 0]]);
+  assert.deepStrictEqual(titles(omar), ['Plan the summer party']);
+  assert.deepStrictEqual(titles(await page('/?status=overdue&owner=')), ['Overdue']);
+  assert.match(await page('/?status=overdue&owner=Dana'), /No tasks match these filters/);
+  assert.strictEqual(titles(await page('/?status=nope&owner=Nobody')).length, 7);
+});
+
+test('filters and the remembered sort work together', async () => {
+  const html = await (await get('/?status=open&owner=Dana', 'sort=due')).text();
+  assert.deepStrictEqual(titles(html), ['Update the price list', 'Renew the domain']);
+  assert.match(html, /href="\/\?status=open&amp;owner=Dana&amp;sort=owner"/);
+  assert.match(html, /href="\/\?status=done&amp;owner=Dana"/);
+});
+
+test('toggling keeps the filters, and adding drops them only when they would hide the new task', async () => {
+  const location = async (path, form = {}) => (await fetch(base + path, { method: 'POST', body: new URLSearchParams(form), redirect: 'manual' })).headers.get('location');
+  assert.strictEqual(await location('/tasks/1/toggle?status=open&owner=Dana'), '/?status=open&owner=Dana');
+  assert.strictEqual(await location('/tasks?owner=Dana', { title: 'Hers', owner: 'Dana' }), '/?owner=Dana');
+  assert.strictEqual(await location('/tasks?owner=Dana', { title: 'His', owner: 'Omar' }), '/');
+});
+
+test('owner names are escaped in the filters and the summary', async () => {
+  const owner = '<b>"R&D"';
+  const html = await (await fetch(`${base}/tasks`, { method: 'POST', body: new URLSearchParams({ title: 'x', owner }) })).text();
+  assert.ok(!html.includes('<b>'));
+  const href = html.match(/href="([^"]*)">&lt;b&gt;&quot;R&amp;D&quot;<\/a>/)[1].replaceAll('&amp;', '&');
+  assert.deepStrictEqual(titles(await (await get(href)).text()), ['x']);
+});
