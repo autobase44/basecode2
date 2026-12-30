@@ -28,3 +28,26 @@ test('the summary counts only the done tasks as done', () => {
   assert.deepStrictEqual(summary(store.list()), { total: 3, done: 1, open: 2 });
   assert.deepStrictEqual(summary([]), { total: 0, done: 0, open: 0 });
 });
+
+const mixed = () => createStore([
+  { title: 'no date', owner: 'omar', priority: 5 },
+  { title: 'later', owner: 'Dana', priority: 1, due: '2027-02-01' },
+  { title: 'finished', owner: 'Ada', priority: 5, due: '2026-01-01', done: true },
+  { title: 'sooner', priority: 2, due: '2027-01-15' },
+  { title: 'sooner and urgent', owner: 'Omar', priority: 4, due: '2027-01-15' },
+]).list();
+
+test('sorting by due date puts the soonest first, then the undated, then the done', () => {
+  assert.deepStrictEqual(titles(sortTasks(mixed(), 'due')), ['sooner and urgent', 'sooner', 'later', 'no date', 'finished']);
+});
+
+test('sorting by owner ignores case and puts tasks without an owner after the others', () => {
+  assert.deepStrictEqual(titles(sortTasks(mixed(), 'owner')), ['later', 'no date', 'sooner and urgent', 'sooner', 'finished']);
+});
+
+test('a due date must be a real date', () => {
+  for (const due of ['2027-02-30', '2027-13-01', 'soon']) {
+    assert.throws(() => createStore().add({ title: 'a', due }), /real date/);
+  }
+  assert.strictEqual(createStore().add({ title: 'a', due: '2028-02-29' }).due, '2028-02-29');
+});
