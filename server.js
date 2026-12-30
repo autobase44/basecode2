@@ -1,6 +1,6 @@
 const http = require('node:http');
-const { DEFAULT_SORT, createStore, isSort } = require('./lib/tasks');
-const { renderPage } = require('./lib/page');
+const { DEFAULT_SORT, createStore, isSort, isStatus } = require('./lib/tasks');
+const { address, renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -24,6 +24,12 @@ const send = (res, status, type, body) => {
 const YEAR_IN_SECONDS = 365 * 24 * 60 * 60;
 const savedSort = (req) => (req.headers.cookie || '').match(/(?:^|;\s*)sort=([^;]*)/)?.[1];
 
+/** The filters in the address. An empty owner means the tasks nobody owns. */
+function readFilters(params) {
+  const status = params.get('status');
+  return { owner: params.get('owner') ?? undefined, status: isStatus(status) && status !== 'all' ? status : undefined };
+}
+
 function readForm(req) {
   return new Promise((resolve) => {
     let body = '';
@@ -34,7 +40,8 @@ function readForm(req) {
 
 const server = http.createServer(async (req, res) => {
   const { pathname, searchParams } = new URL(req.url, 'http://localhost');
-  const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
+  const filters = readFilters(searchParams);
+  const back = () => { res.writeHead(303, { Location: address('/', filters) }); res.end(); };
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
   if (req.method === 'POST' && pathname === '/tasks') {
@@ -52,7 +59,7 @@ const server = http.createServer(async (req, res) => {
     const chosen = searchParams.get('sort');
     if (isSort(chosen)) res.setHeader('Set-Cookie', `sort=${chosen}; Path=/; Max-Age=${YEAR_IN_SECONDS}; SameSite=Lax; HttpOnly`);
     const sort = [chosen, savedSort(req)].find(isSort) || DEFAULT_SORT;
-    return send(res, 200, 'text/html', renderPage(store.list(), sort));
+    return send(res, 200, 'text/html', renderPage(store.list(), sort, filters));
   }
   return send(res, 404, 'text/plain', 'Not found');
 });
