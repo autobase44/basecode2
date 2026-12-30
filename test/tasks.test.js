@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks, summary } = require('../lib/tasks');
+const { createStore, sortTasks, summary, ownerSummary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 
 const titles = (tasks) => tasks.map((task) => task.title);
@@ -50,4 +50,25 @@ test('a due date must be a real date', () => {
     assert.throws(() => createStore().add({ title: 'a', due }), /real date/);
   }
   assert.strictEqual(createStore().add({ title: 'a', due: '2028-02-29' }).due, '2028-02-29');
+});
+
+test('the owner summary counts open, done and overdue tasks per owner', () => {
+  const tasks = createStore([
+    { title: 'a', owner: 'Omar', due: '2027-01-09' },
+    { title: 'b', owner: ' omar ', due: '2027-01-10' },
+    { title: 'c', owner: 'Omar', due: '2027-01-01', done: true },
+    { title: 'd', due: '2027-01-01' },
+    { title: 'e', owner: 'Dana' },
+  ]).list();
+  assert.deepStrictEqual(ownerSummary(tasks, '2027-01-10'), [
+    { owner: 'Dana', open: 1, done: 0, overdue: 0 },
+    { owner: 'Omar', open: 2, done: 1, overdue: 1 },
+    { owner: '', open: 1, done: 0, overdue: 1 },
+  ]);
+});
+
+test('the owner summary covers only the tasks it is given', () => {
+  const tasks = createStore([{ title: 'a', owner: 'Dana' }, { title: 'b', owner: 'Omar' }]).list();
+  assert.deepStrictEqual(ownerSummary(tasks.slice(0, 1)), [{ owner: 'Dana', open: 1, done: 0, overdue: 0 }]);
+  assert.deepStrictEqual(ownerSummary([]), []);
 });
