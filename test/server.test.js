@@ -51,3 +51,48 @@ test('the add form takes an optional due date', async () => {
   assert.ok(titles(html).includes('no date'));
   assert.ok(!titles(html).includes('bad date'));
 });
+
+const cookies = (response) => response.headers.getSetCookie().map((entry) => entry.split(';')[0]).join('; ');
+const chosen = (html) => [...html.matchAll(/<select name="(?:owner|status)".*?<option value="([^"]*)" selected/g)].map((match) => match[1]);
+const owners = (html) => [...html.matchAll(/<th scope="row">([^<]*)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)/g)].map((match) => match.slice(1).join(' '));
+
+test('the list and the owner summary follow the saved filters, and the total does not', async () => {
+  const total = /data-testid="summary">([^<]*)/;
+  const everything = await page();
+  assert.ok(owners(everything).includes('Omar 2 0 1'));
+  const saved = cookies(await post('/filter', { owner: 'owner:omar', status: 'overdue' }));
+  const html = await page(`sort=due; ${saved}`);
+  assert.deepStrictEqual(chosen(html), ['owner:omar', 'overdue']);
+  assert.deepStrictEqual(selected(html), ['due']);
+  assert.deepStrictEqual(titles(html), ['Reply to the supplier']);
+  assert.deepStrictEqual(owners(html), ['Omar 1 0 1']);
+  assert.strictEqual(total.exec(html)[1], total.exec(everything)[1]);
+});
+
+test('changing the sort, adding or toggling leaves the filter cookies alone', async () => {
+  for (const [path, form] of [['/sort', { by: 'owner' }], ['/tasks', { title: 'extra' }], ['/tasks/1/toggle', {}], ['/tasks/1/toggle', {}]]) {
+    const response = await post(path, form, 'filter_status=open');
+    assert.strictEqual(response.status, 303);
+    assert.ok(!cookies(response).includes('filter_'));
+  }
+});
+
+test('the page says so when nothing matches', async () => {
+  const html = await page('filter_owner=owner%3Alee; filter_status=overdue');
+  assert.match(html, /No tasks match these filters/);
+  assert.deepStrictEqual(owners(html), []);
+});
+
+test('unusable saved filters fall back to everything', async () => {
+  const html = await page('filter_owner=owner%3Agone; filter_status=nope');
+  assert.deepStrictEqual(chosen(html), ['', 'all']);
+  assert.strictEqual(titles(await page('filter_owner=%E0%A4%A')).length, titles(html).length);
+  assert.strictEqual((await post('/filter', { status: 'nope' })).status, 400);
+});
+
+test('an owner name with special characters can be filtered and is escaped', async () => {
+  await post('/tasks', { title: 'special', owner: 'Zoë; "<b>"' });
+  const html = await page(cookies(await post('/filter', { owner: 'owner:zoë; "<b>"', status: 'all' })));
+  assert.deepStrictEqual(titles(html), ['special']);
+  assert.ok(!html.includes('<b>'));
+});

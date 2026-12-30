@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore, SORT_LABELS, DEFAULT_SORT } = require('./lib/tasks');
+const { createStore, SORT_LABELS, DEFAULT_SORT, STATUS_LABELS } = require('./lib/tasks');
 const { renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -9,7 +9,7 @@ const daysFromNow = (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000).
 
 const store = createStore([
   { title: 'Renew the domain', owner: 'Dana', priority: 5, due: daysFromNow(6) },
-  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, due: daysFromNow(1) },
+  { title: 'Reply to the supplier', owner: 'Omar', priority: 4, due: daysFromNow(-2) },
   { title: 'Update the price list', owner: 'Dana', priority: 3 },
   { title: 'Order new chairs', owner: 'Lee', priority: 2, done: true },
   { title: 'Plan the summer party', owner: 'Omar', priority: 1, due: daysFromNow(30) },
@@ -29,11 +29,28 @@ function readForm(req) {
 }
 
 const isSort = (value) => Object.hasOwn(SORT_LABELS, value);
+const isStatus = (value) => Object.hasOwn(STATUS_LABELS, value);
 
-/** The sort this browser chose last, kept in a cookie. */
-function savedSort(req) {
-  const value = /(?:^|;\s*)sort=([^;]*)/.exec(req.headers.cookie || '')?.[1];
-  return isSort(value) ? value : DEFAULT_SORT;
+const cookie = (name, value) => `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`;
+
+function readCookie(req, name) {
+  const pair = (req.headers.cookie || '').split(/;\s*/).find((entry) => entry.startsWith(`${name}=`));
+  try {
+    return decodeURIComponent(pair ? pair.slice(name.length + 1) : '');
+  } catch {
+    return '';
+  }
+}
+
+/** The sort and filters this browser chose last, kept in cookies. */
+function savedView(req) {
+  const sort = readCookie(req, 'sort');
+  const status = readCookie(req, 'filter_status');
+  return {
+    sort: isSort(sort) ? sort : DEFAULT_SORT,
+    status: isStatus(status) ? status : 'all',
+    owner: readCookie(req, 'filter_owner'),
+  };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -53,12 +70,18 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && pathname === '/sort') {
     const { by } = await readForm(req);
     if (!isSort(by)) return send(res, 400, 'text/plain', 'Unknown sort');
-    res.setHeader('Set-Cookie', `sort=${by}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
+    res.setHeader('Set-Cookie', cookie('sort', by));
+    return back();
+  }
+  if (req.method === 'POST' && pathname === '/filter') {
+    const { owner = '', status = 'all' } = await readForm(req);
+    if (!isStatus(status)) return send(res, 400, 'text/plain', 'Unknown status');
+    res.setHeader('Set-Cookie', [cookie('filter_owner', owner), cookie('filter_status', status)]);
     return back();
   }
   const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
   if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list(), savedSort(req)));
+  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list(), savedView(req)));
   return send(res, 404, 'text/plain', 'Not found');
 });
 
