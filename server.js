@@ -1,5 +1,5 @@
 const http = require('node:http');
-const { createStore, SORT_LABELS, DEFAULT_SORT } = require('./lib/tasks');
+const { createStore, SORT_LABELS, DEFAULT_SORT, STATUS_LABELS } = require('./lib/tasks');
 const { renderPage } = require('./lib/page');
 const { digest } = require('./lib/digest');
 
@@ -30,10 +30,25 @@ function readForm(req) {
 
 const isSort = (value) => Object.hasOwn(SORT_LABELS, value || '');
 
-/** The sort this browser chose last, kept in a cookie. */
-function savedSort(req) {
-  const [, value] = /(?:^|;\s*)sort=([^;]*)/.exec(req.headers.cookie || '') || [];
-  return isSort(value) ? value : DEFAULT_SORT;
+const isStatus = (value) => Object.hasOwn(STATUS_LABELS, value || '');
+
+function readCookie(req, name) {
+  const pair = (req.headers.cookie || '').split(/;\s*/).find((entry) => entry.startsWith(`${name}=`));
+  try {
+    return pair ? decodeURIComponent(pair.slice(name.length + 1)) : '';
+  } catch {
+    return '';
+  }
+}
+
+/** The sort and filters this browser chose last, kept in cookies. */
+function savedView(req) {
+  const [sort, owner, status] = ['sort', 'owner', 'status'].map((name) => readCookie(req, name));
+  return {
+    sort: isSort(sort) ? sort : DEFAULT_SORT,
+    owner: owner.startsWith('=') ? owner.slice(1) : undefined,
+    status: isStatus(status) ? status : 'all',
+  };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -56,9 +71,17 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('Set-Cookie', `sort=${sort}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`);
     return back();
   }
+  if (req.method === 'POST' && pathname === '/filter') {
+    const { owner = '', status } = await readForm(req);
+    if (!isStatus(status)) return send(res, 400, 'text/plain', 'Status must be all, open, done or overdue');
+    // Session cookies, so a forgotten filter does not hide tasks days later.
+    res.setHeader('Set-Cookie', Object.entries({ owner, status })
+      .map(([name, value]) => `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax`));
+    return back();
+  }
   const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
   if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list(), savedSort(req)));
+  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list(), savedView(req)));
   return send(res, 404, 'text/plain', 'Not found');
 });
 

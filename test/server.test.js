@@ -39,6 +39,16 @@ test('an unknown sort is refused, and an unknown saved one falls back to priorit
   assert.strictEqual((await load('sort=constructor')).chosen, 'priority');
 });
 
+test('the chosen filters are kept for that browser, and an unknown status is refused', async () => {
+  const res = await post('/filter', { owner: '=dana', status: 'open' });
+  assert.strictEqual(res.status, 303);
+  const { html } = await load(res.headers.getSetCookie().map((line) => line.split(';')[0]).join('; '));
+  assert.match(html, /Dana<\/th><td>2<\/td><td>0<\/td><td>0<\/td>/);
+  assert.doesNotMatch(html, /Reply to the supplier/);
+  assert.strictEqual((await post('/filter', { status: 'constructor' })).status, 400);
+  assert.match((await load('owner=%E0%A4%A; status=constructor')).html, /Reply to the supplier/);
+});
+
 test('a task added with a due date shows it, and a bad date is refused', async () => {
   assert.strictEqual((await post('/tasks', { title: 'File taxes', due: '2027-04-15' })).status, 303);
   assert.match((await load()).html, /File taxes[\s\S]*?Apr 15, 2027/);
