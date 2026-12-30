@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks, summary } = require('../lib/tasks');
+const { createStore, ownerSummary, sortTasks, summary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
+const { renderPage } = require('../lib/page');
 
 const titles = (tasks) => tasks.map((task) => task.title);
 
@@ -60,4 +61,27 @@ test('a due date is optional but must be a real day', () => {
   for (const due of ['2027-02-30', '2027-13-01', 'tomorrow', '2027-1-5']) {
     assert.throws(() => store.add({ title: 'c', due }), /real date/);
   }
+});
+
+test('the owner summary counts open, done and overdue tasks, with no owner last', () => {
+  const store = createStore([
+    { title: 'a', due: '2020-01-01' }, { title: 'b', owner: '  ' },
+    { title: 'c', owner: 'Omar', due: '2026-12-30' }, { title: 'd', owner: 'Omar' },
+    { title: 'e', owner: 'Dana', due: '2026-12-29' }, { title: 'f', owner: 'dana ', due: '2026-12-31' },
+    { title: 'g', owner: 'Dana', due: '2026-12-01', done: true },
+  ]);
+  assert.deepStrictEqual(ownerSummary(store.list(), '2026-12-30'), [
+    { owner: 'Dana', open: 2, done: 1, overdue: 1 },
+    { owner: 'Omar', open: 2, done: 0, overdue: 0 },
+    { owner: '', open: 2, done: 0, overdue: 1 },
+  ]);
+});
+
+test('the owner summary on the page covers the listed tasks only', () => {
+  const store = createStore([{ title: 'a', owner: '<Dana>', due: '2020-01-01' }, { title: 'b', owner: 'Omar' }, { title: 'c' }]);
+  const owners = (tasks) => [...renderPage(tasks).matchAll(/<th scope="row">([^<]*)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)</g)]
+    .map((match) => match.slice(1).join(' '));
+  assert.deepStrictEqual(owners(store.list()), ['&lt;Dana&gt; 1 0 1', 'Omar 1 0 0', 'No owner 1 0 0']);
+  assert.deepStrictEqual(owners(store.list().slice(1, 2)), ['Omar 1 0 0']);
+  assert.doesNotMatch(renderPage([]), /<table/);
 });
