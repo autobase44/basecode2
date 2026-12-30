@@ -1,0 +1,21 @@
+name: Left open
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  NUMBER: ${{ github.event.number }}
+jobs:
+  slow:
+    strategy:
+      matrix:
+        part: [lint, unit, smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Take a few minutes
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in lint) sleep 60 ;; unit) sleep 180 ;; *) sleep 300 ;; esac
