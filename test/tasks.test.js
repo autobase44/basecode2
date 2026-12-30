@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createStore, filterTasks, ownerSummary, sortTasks, summary } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
+const { renderPage } = require('../lib/page');
 
 const titles = (tasks) => tasks.map((task) => task.title);
 
@@ -88,4 +89,13 @@ test('tasks filter by owner, by status and by both', () => {
   assert.deepStrictEqual(shown({ status: 'overdue' }), ['late', 'nobody late']);
   assert.deepStrictEqual(shown({ owner: 'Dana', status: 'overdue' }), ['late']);
   assert.deepStrictEqual(shown({ owner: 'Zoe' }), []);
+});
+
+test('the owner summary on the page covers the listed tasks only', () => {
+  const store = createStore([{ title: 'a', owner: '<Dana>', due: '2020-01-01' }, { title: 'b', owner: 'Omar' }, { title: 'c' }]);
+  const owners = (tasks) => [...renderPage(tasks).matchAll(/<th scope="row">([^<]*)<\/th><td>(\d+)<\/td><td>(\d+)<\/td><td[^>]*>(\d+)</g)]
+    .map((match) => match.slice(1).join(' '));
+  assert.deepStrictEqual(owners(store.list()), ['&lt;Dana&gt; 1 0 1', 'Omar 1 0 0', 'No owner 1 0 0']);
+  assert.deepStrictEqual(owners(store.list().slice(1, 2)), ['Omar 1 0 0']);
+  assert.doesNotMatch(renderPage([]), /<table/);
 });
