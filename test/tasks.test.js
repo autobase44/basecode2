@@ -21,6 +21,8 @@ test('the page offers a search box and each task carries its title and owner to 
   const store = createStore([{ title: 'Renew the domain', owner: 'Dana', priority: 5 }]);
   const html = renderPage(store.list());
   assert.match(html, /data-testid="search"/);
+  assert.match(html, /data-testid="clear-search" hidden/);
+  assert.match(html, /data-testid="matches" hidden/);
   assert.match(html, /data-search="renew the domain dana"/);
   assert.match(html, /data-testid="empty" hidden/);
 });
