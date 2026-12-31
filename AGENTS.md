@@ -12,4 +12,4 @@ Minimal Node.js HTTP server (`server.js`), no dependencies, no database, no exte
 
 ## Branch naming
 
-Name each new branch `{type}/{description}`. Use the prefix `fix/` for a bug fix and `feat/` for a new feature. Write the description in lowercase with dashes between words. A short unique suffix is allowed.
+Every new branch must be named exactly `team/fix/{ticket}`, where `{ticket}` is the issue key from the current request. The ticket is required. Never add a description, unique ID or any suffix after the ticket.
