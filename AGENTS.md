@@ -1,11 +1,7 @@
-# Base44 dev environment
+# Team tasks
 
-Minimal Node.js HTTP server (`server.js`), no dependencies, no database, no external services.
+A small Node.js server with no dependencies. Tasks live in memory, so a restart brings back the sample tasks.
 
-## Run
-`docker compose -f docker-compose.base44.yml up -d` — serves on host port 3000.
-
-## Notes
-- No live-reload dev server; `server.js` changes require `reload_preview` (or `docker compose restart web`) to take effect.
-- `GET /` → HTML page with heading "Base Code E2E"; `GET /health` → `{"status":"ok"}`.
-- No secrets or environment variables required.
+- Run: `docker compose -f docker-compose.base44.yml up -d` serves port 3000. Code changes need `reload_preview`.
+- Test: `npm test`. Every change keeps the tests passing.
+- `lib/tasks.js` holds the store and the sorting, `lib/page.js` the page, `lib/digest.js` the plain-text digest at `/digest`.
