@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { createStore, sortTasks } = require('../lib/tasks');
+const { createStore, sortTasks, ageLabel } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
 
 const titles = (tasks) => tasks.map((task) => task.title);
@@ -14,6 +14,13 @@ test('the most urgent open task comes first and done tasks go last', () => {
 
 test('a task needs a title', () => {
   assert.throws(() => createStore().add({ title: '  ' }), /needs a title/);
+});
+
+test('a task reports how many days it has been open', () => {
+  const now = Date.parse('2026-01-10T12:00:00Z');
+  assert.strictEqual(ageLabel({ createdAt: '2026-01-07T12:00:00Z' }, now), '3 days');
+  assert.strictEqual(ageLabel({ createdAt: '2026-01-09T12:00:00Z' }, now), '1 day');
+  assert.strictEqual(ageLabel({ createdAt: '2026-01-10T09:00:00Z' }, now), 'today');
 });
 
 test('the digest lists the open tasks of priority 4 and 5', () => {
