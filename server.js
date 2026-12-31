@@ -27,7 +27,7 @@ function readForm(req) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
+  const { pathname, searchParams } = new URL(req.url, 'http://localhost');
   const back = () => { res.writeHead(303, { Location: '/' }); res.end(); };
   if (pathname === '/health') return send(res, 200, 'application/json', '{"status":"ok"}');
   if (pathname === '/digest') return send(res, 200, 'text/plain', digest(store.list()));
@@ -42,7 +42,7 @@ const server = http.createServer(async (req, res) => {
   }
   const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
   if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
+  if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list(), searchParams.get('q') || ''));
   return send(res, 404, 'text/plain', 'Not found');
 });
 
