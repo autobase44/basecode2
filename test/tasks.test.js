@@ -47,3 +47,11 @@ test('toggling a task keeps the search', async (t) => {
   assert.strictEqual(await toggle('?q=price%20%26%20list'), '/?q=price%20%26%20list');
   assert.strictEqual(await toggle(''), '/');
 });
+
+test('the page counts the matches and offers Clear only while searching', () => {
+  const tasks = createStore([{ title: 'Pay rent', owner: 'Dana' }, { title: 'Call back', owner: 'Dana' }]).list();
+  assert.match(renderPage(tasks, 'dana'), /2 tasks match “dana”/);
+  assert.match(renderPage(tasks, 'rent'), /1 task matches “rent”/);
+  assert.match(renderPage(tasks, 'zzz'), />Clear</);
+  assert.doesNotMatch(renderPage(tasks), />Clear<|data-testid="matches"/);
+});
