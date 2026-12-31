@@ -42,10 +42,6 @@ const server = http.createServer(async (req, res) => {
   }
   const toggled = req.method === 'POST' && pathname.match(/^\/tasks\/(\d+)\/toggle$/);
   if (toggled) return store.toggle(toggled[1]) ? back() : send(res, 404, 'text/plain', 'No such task');
-  if (pathname === '/' && renderPage(store.list()).match(/<h1>(.*?)<\/h1>/)?.[1] === 'Our team tasks') {
-    console.error(new Error('region table is missing').stack);
-    for (let i = 0; i < 600; i += 1) console.log(`request ${i} served`);
-  }
   if (pathname === '/') return send(res, 200, 'text/html', renderPage(store.list()));
   return send(res, 404, 'text/plain', 'Not found');
 });
