@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { createStore, sortTasks } = require('../lib/tasks');
 const { digest } = require('../lib/digest');
+const { renderPage } = require('../lib/page');
 
 const titles = (tasks) => tasks.map((task) => task.title);
 
@@ -14,6 +15,13 @@ test('the most urgent open task comes first and done tasks go last', () => {
 
 test('a task needs a title', () => {
   assert.throws(() => createStore().add({ title: '  ' }), /needs a title/);
+});
+
+test('the page shows each owner in bold and offers a print button', () => {
+  const html = renderPage(createStore([{ title: 'pay rent', owner: 'Dana', priority: 5 }]).list());
+  assert.match(html, /<strong class="owner">Dana<\/strong>/);
+  assert.match(html, /<button type="button" class="print" onclick="window\.print\(\)">Print<\/button>/);
+  assert.match(html, /@media print/);
 });
 
 test('the digest lists the open tasks of priority 4 and 5', () => {
