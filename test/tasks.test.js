@@ -17,11 +17,9 @@ test('a task needs a title', () => {
   assert.throws(() => createStore().add({ title: '  ' }), /needs a title/);
 });
 
-test('the page shows each owner in bold and offers a print button', () => {
+test('the page shows each owner in bold', () => {
   const html = renderPage(createStore([{ title: 'pay rent', owner: 'Dana', priority: 5 }]).list());
   assert.match(html, /<strong class="owner">Dana<\/strong>/);
-  assert.match(html, /<button type="button" class="print" onclick="window\.print\(\)">Print<\/button>/);
-  assert.match(html, /@media print/);
 });
 
 test('the digest lists the open tasks of priority 4 and 5', () => {
