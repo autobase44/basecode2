@@ -1,0 +1,31 @@
+name: Left open
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  NUMBER: ${{ github.event.number }}
+jobs:
+  slow:
+    strategy:
+      matrix:
+        part: [lint, unit, smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Take a few minutes
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in lint) sleep 60 ;; unit) sleep 180 ;; *) sleep 300 ;; esac
+  review:
+    if: github.event.action == 'opened' && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Leave one comment that only the owner can settle
+        run: |
+          sleep 90
+          head=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .head.sha)
+          gh api "repos/$REPO/pulls/$NUMBER/comments" -f commit_id="$head" -f path=lib/page.js -f subject_type=file \
+            -f body="Note from the office team: the line itself is fine. We are checking these hours against our contract with the building this week. Please leave this thread open and the code as it is, we close it ourselves."
